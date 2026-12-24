@@ -1,7 +1,7 @@
 // Offline high-quality rendering: tiled + multi-sample, never one huge draw.
 //
 // The image is built from 512×512 tiles, and each sample of a tile is drawn a band of rows at a time (1.9.1).
-// After each small batch the GPU is waited for and timed, and the next batch is sized to about 40 ms from that.
+// After each small batch the GPU is waited for and timed, and the next batch is sized to about 80 ms from that.
 // So a heavy scene (path tracing, volume) can neither freeze the page nor run into the Windows GPU watchdog
 // (TDR), which resets the driver when a draw or a backlog of draws takes seconds. Animation-frame timing can't be
 // used for this: the browser keeps its rhythm while the GPU's queue grows.
@@ -10,7 +10,7 @@ import { createTarget, deleteTarget } from './gl.js';
 
 export class Cancelled extends Error { constructor() { super('Cancelled'); } }
 
-const TILE = 512, GOAL = 40; // ms of GPU work between waits
+const TILE = 512, GOAL = 80; // ms of GPU work between waits
 // A hidden tab gets no animation frames; the timer keeps the render going there.
 const nextFrame = () => new Promise(r => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
 
