@@ -29,31 +29,34 @@ export function uniforms(v) {
   return out;
 }
 
-export function maxStretch(J) {
+export function maxStretch(J0) {
+  const mx = max(...J0.flat().map(abs), 1e-20), J = J0.map(c => c.map(x => x / mx));
   const dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const a = dt(J[0], J[0]), b = dt(J[1], J[1]), c = dt(J[2], J[2]), d = dt(J[0], J[1]), e = dt(J[1], J[2]), f = dt(J[0], J[2]);
   const q = (a + b + c) / 3, p2 = (a - q) ** 2 + (b - q) ** 2 + (c - q) ** 2 + 2 * (d * d + e * e + f * f);
-  if (p2 < 1e-6 * q * q) return sqrt(max(q, 0));
+  if (p2 < 1e-6 * q * q) return mx * sqrt(max(q, 0));
   const p = sqrt(p2 / 6), A = (a - q) / p, B = (b - q) / p, C = (c - q) / p, D = d / p, E = e / p, F = f / p;
   const r = max(-1, min(1, 0.5 * (A * (B * C - E * E) - D * (D * C - E * F) + F * (D * E - B * F))));
-  return sqrt(max(q + 2 * p * cos(acos(r) / 3), 0));
+  return mx * sqrt(max(q + 2 * p * cos(acos(r) / 3), 0));
 }
-// (z, dz, d0, it) → dz', z changed in place.
+// 3×3 matrices are arrays of columns, as in GLSL.
+const I3 = () => [[1, 0, 0], [0, 1, 0], [0, 0, 1]], mv = (A, v) => [0, 1, 2].map(r => A[0][r] * v[0] + A[1][r] * v[1] + A[2][r] * v[2]);
+const mm = (A, B) => B.map(c => mv(A, c)), ma = (A, B, k = 1) => A.map((c, i) => c.map((x, r) => x + k * B[i][r])), ms = (A, k) => A.map(c => c.map(x => x * k)), outer = (a, b) => b.map(k => a.map(x => x * k));
+// (z, dz, d0, it, full) → { dz, J }; z changed in place. J (the step's Jacobian) only with full.
 function stepper(rec, vals) {
-  const F = rec.make(vals), S = { x: 0, y: 0, z: 0, w: 0 };
-  const run = (z, w, it) => { S.x = z[0]; S.y = z[1]; S.z = z[2]; S.w = w; F.run(S, it); z[0] = S.x; z[1] = S.y; z[2] = S.z; return S.w; };
-  const r2 = z => z[0] * z[0] + z[1] * z[1] + z[2] * z[2];
-  if (rec.iso) return (z, dz, d0, it) => { run(z, dz, it); return dz; };
-  if (rec.analytic) return (z, dz, d0, it) => { it.Rout = it.Rold = r2(z); return abs(run(z, dz, it)) + (rec.usesC ? d0 : 0); };
-  return (z, dz, d0, it0) => {
-    const h = 1e-3 * max(sqrt(r2(z)), 1e-2), J = []; let f0, keep;
+  const F = rec.make(vals), S = { x: 0, y: 0, z: 0, w: 0 }, once = rec.iso || rec.analytic;
+  return (z, dz, d0, it0, full) => {
+    const h = 1e-3 * max(hypot(z[0], z[1], z[2]), 1e-2), J = []; let f0, keep, w0;
     for (let k = 0; k < 4; k++) {
       const q = [z[0], z[1], z[2]]; if (k) q[k - 1] += h;
-      const it = { ...it0 }; it.Rout = it.Rold = r2(q); run(q, dz, it);
-      if (!k) { f0 = q; keep = it; } else J.push([q[0] - f0[0], q[1] - f0[1], q[2] - f0[2]]);
+      const it = { ...it0 }; it.Rout = it.Rold = q[0] * q[0] + q[1] * q[1] + q[2] * q[2];
+      S.x = q[0]; S.y = q[1]; S.z = q[2]; S.w = dz; F.run(S, it);
+      if (!k) { f0 = [S.x, S.y, S.z]; w0 = S.w; keep = it; if (once && !full) break; } else J.push([(S.x - f0[0]) / h, (S.y - f0[1]) / h, (S.z - f0[2]) / h]);
     }
     z[0] = f0[0]; z[1] = f0[1]; z[2] = f0[2]; Object.assign(it0, keep);
-    return dz * maxStretch(J) / h + (rec.usesC ? d0 : 0);
+    if (full && once) { const s = 1.5 * abs(w0 / dz); for (const c of J) { const l = hypot(...c); if (l > s) for (let r = 0; r < 3; r++) c[r] *= s / l; } }
+    if (full) return { dz, J };
+    return { dz: rec.iso ? dz : (rec.analytic ? abs(w0) : dz * maxStretch(J)) + (rec.usesC ? d0 : 0) };
   };
 }
 
@@ -89,17 +92,26 @@ export function localDE(v) {
   const S = s.f.map((_, i) => seed(v, i + 1).map(x => x * v.anchor)), size = s.f.map((f, i) => max(v[`s${i + 1}Size`], 1e-3) * FORMULAS[f].fit);
   const tf = s.f.map((_, i) => v[`s${i + 1}TF`]), tt = s.f.map((_, i) => v[`s${i + 1}TT`]);
   const jc = [v.juliaCX, v.juliaCY, v.juliaCZ], colIters = v.colorIters ?? 40, src = v.colorSource | 0, fcw = v.foldColW ?? 1;
-  const terr = (i, z, dz, d0, j, it) => { const q = size[i]; z[0] /= q; z[1] /= q; z[2] /= q; if (Ts[i] && j >= tf[i] && j <= tt[i]) dz = Ts[i](z, dz, d0, it); dz = Fs[i](z, dz, d0, it); z[0] *= q; z[1] *= q; z[2] *= q; it.ItResultI++; return dz; };
+  const terr = (i, z, dz, d0, j, it, full, M, C) => {   // → { dz, M }
+    const q = size[i]; z[0] /= q; z[1] /= q; z[2] /= q;
+    const go = (St, rec) => { const r = St(z, dz, d0, it, full); dz = r.dz; if (full) { M = mm(r.J, M); if (rec.usesC) M = ma(M, C); } };
+    if (Ts[i] && j >= tf[i] && j <= tt[i]) go(Ts[i], TRANSFORMS[s.t[i] - 1]);
+    go(Fs[i], FORMULAS[s.f[i]]); z[0] *= q; z[1] *= q; z[2] *= q; it.ItResultI++; return { dz, M };
+  };
   const map = p => {
     let o = -1e9;
     if (v.bound > 0) { o = 1e9; for (let i = 0; i < n; i++) o = min(o, hypot(p[0] - S[i][0], p[1] - S[i][1], p[2] - S[i][2]) - v.bound * max(v[`s${i + 1}Size`], 1e-3)); if (o > 0.02) return { d: o, trap: 1e10, border: 0 }; }
     const w = wOf(p), gap = wOf.gap.v, wm = max(...w), inB = wm < 0.9999, border = max(0, min(1, (1 - wm) * 2));
-    const G = inB ? v.bSafe * 1.5 * (1 + v.warpAmt * v.warpFreq * 0.5) / width(v) : 0;
     let z = [0, 0, 0], dz = 1; const P = [];
     for (let i = 0; i < n; i++) { const q = [0, 1, 2].map(k => p[k] - S[i][k]); P.push(q); for (let k = 0; k < 3; k++) z[k] += w[i] * q[k]; }
-    const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-    const spread = (Z, m) => { let t = 0; for (let i = 0; i < n; i++) if (w[i] > 0) t = max(t, dist(Z[i], m)); return t; };
-    if (inB) dz += G * spread(P, z);
+    const blend = inB && s.mix !== 1; let M = I3(), g, gb, dn = -1e9; const cap = 0.12 * width(v) / ((s.map === 3 ? max(1, 1.6 * (n - 1)) : 1) * (1 + v.warpAmt * v.warpFreq)) + 0.0006;
+    if (blend) {
+      const e = 0.004 * width(v), Wk = [0, 1, 2].map(k => { const q = [...p]; q[k] += e; return wOf(q); }), bo = w => max(0, min(1, (1 - max(...w)) * 2));
+      g = w.map((x, i) => Wk.map(y => (y[i] - x) / e)); gb = Wk.map(y => (bo(y) - border) / e);
+      for (let i = 0; i < n; i++) M = ma(M, outer(P[i].map((x, k) => x - z[k]), g[i]));
+      dz = maxStretch(M);
+    }
+    const C0 = v.juliaMode ? ms(M, 0) : M;
     const c = v.juliaMode ? jc : [...z], d0 = v.juliaMode ? 0 : dz;
     const mk = q => ({ J1: c[0] / q, J2: c[1] / q, J3: c[2] / q, Rold: 0, Rout: 0, VaryScale: 1, Dfree1: 0, Dfree2: 0, ItResultI: 0, bFirstIt: 0 });
     const it = size.map(mk), itT = mk(1);
@@ -112,28 +124,31 @@ export function localDE(v) {
     }
     for (let j = 0; j < iters; j++) {
       if (Bt && border > 0 && j >= v.btFrom && j <= v.btTo) {
-        const y = [...z], a = border * v.btAmt, d = Bt(y, dz, d0, itT);
-        dz = dz + (d - dz) * a + G * 2 * v.btAmt * dist(y, z); z = z.map((x, k) => x + (y[k] - x) * a);
+        const y = [...z], a = border * v.btAmt, r = Bt(y, dz, d0, itT, blend);
+        if (blend) M = ma(ma(ms(M, 1 - a), mm(r.J, M), a), outer(y.map((x, k) => x - z[k]), gb.map(x => x * v.btAmt))); else dz += (r.dz - dz) * a;
+        z = z.map((x, k) => x + (y[k] - x) * a);
       }
-      if (!inB) { const k = w.findIndex(x => x > 0.5); dz = terr(k, z, dz, d0, j, it[k]); }
+      if (!inB) { const k = w.findIndex(x => x > 0.5); dz = terr(k, z, dz, d0, j, it[k]).dz; }
       else if (s.mix === 1) {
         const t = (j + 0.5) * 0.61803399, pick = t - floor(t); let acc = 0;
         for (let i = 0, a = 0; i < n - 1; i++) { a += w[i]; gs = min(gs, abs(pick - a) / slope[i]); }
-        for (let i = 0; i < n; i++) { acc += w[i]; if (w[i] > 0 && (i === n - 1 || pick < acc)) { dz = terr(i, z, dz, d0, j, it[i]); break; } }
+        for (let i = 0; i < n; i++) { acc += w[i]; if (w[i] > 0 && (i === n - 1 || pick < acc)) { dz = terr(i, z, dz, d0, j, it[i]).dz; break; } }
       } else {
-        const Z = [], acc = [0, 0, 0]; let ad = 0;
-        for (let i = 0; i < n; i++) { const y = [...z]; Z.push(y); if (w[i] > 0) { ad += w[i] * terr(i, y, dz, d0, j, it[i]); for (let k = 0; k < 3; k++) acc[k] += w[i] * y[k]; } }
-        dz = ad + G * min(spread(Z, acc), 4 * hypot(...acc) + 2); z = acc;
+        const Z = [], acc = [0, 0, 0]; let Ma = ms(M, 0);
+        for (let i = 0; i < n; i++) { const y = [...z]; Z.push(y); if (w[i] > 0) { let m = terr(i, y, dz, d0, j, it[i], true, M, C0).M; const a = hypot(...y); if (a > 8) { for (let k = 0; k < 3; k++) y[k] *= 8 / a; m = ms(m, 8 / a); } Ma = ma(Ma, m, w[i]); for (let k = 0; k < 3; k++) acc[k] += w[i] * y[k]; } }
+        for (let i = 0; i < n; i++) if (w[i] > 0) Ma = ma(Ma, outer(Z[i].map((x, k) => x - acc[k]), g[i]));
+        M = Ma; z = acc; const ra = hypot(...z); if (ra > 3) dn = max(dn, (ra - 3) / maxStretch(M));
       }
       r2 = z[0] * z[0] + z[1] * z[1] + z[2] * z[2];
       if (j < colIters) trap = min(trap, r2);
-      if (!(r2 < 1024)) break;
+      if (!(r2 < 1024) || (blend && dn > 2 * cap)) break;
     }
     let ti = 0, L = 0; for (let i = 0; i < n; i++) { ti += i * w[i]; if (FORMULAS[s.f[i]].log) L += w[i]; }
     if (src === 1) trap = ti * fcw * 2.5; else if (src === 2) trap = trap * 0.5 + ti * fcw * 2.5; else if (src === 3) trap = border * fcw * 5;
+    if (blend) dz = maxStretch(M) * (0.7 + 0.5 * v.bSafe);
     const r = min(sqrt(r2), 1e15), lin = (r - 2) / dz, lg = r < 2 ? lin : 0.5 * r * Math.log(r) / dz, d0_ = lin + (min(lg, far) - lin) * L;
-    let d = d0_, safe = 1; for (let i = 0; i < n; i++) if (w[i] > 0) safe = min(safe, FORMULAS[s.f[i]].safe * (s.t[i] ? TRANSFORMS[s.t[i] - 1].safe : 1));
-    if (s.bt && border > 0) safe *= 1 + (TRANSFORMS[s.bt - 1].safe - 1) * min(1, v.btAmt * 2); if (d > 0) d *= safe * (v.guardOn ? v.guard ?? 1 : 1); if (n > 1 && !inB) d = min(d, gap + 0.01 * width(v) + 0.0006); if (s.mix === 1 && inB) d = min(d, 0.8 * gs + 0.002 * width(v) + 0.0006); d = max(d, o);
+    let d = blend ? max(d0_, min(dn, 1)) : d0_, safe = 1; for (let i = 0; i < n; i++) if (w[i] > 0) safe = min(safe, FORMULAS[s.f[i]].safe * (s.t[i] ? TRANSFORMS[s.t[i] - 1].safe : 1));
+    if (s.bt && border > 0) safe *= 1 + (TRANSFORMS[s.bt - 1].safe - 1) * min(1, v.btAmt * 2); if (d > 0) d *= safe * (v.guardOn ? v.guard ?? 1 : 1); if (blend) d = min(d, cap);; if (n > 1 && !inB) d = min(d, gap + 0.01 * width(v) + 0.0006); if (s.mix === 1 && inB) d = min(d, 0.8 * gs + 0.002 * width(v) + 0.0006); d = max(d, o);
     return { d: Number.isNaN(d) ? 1e-3 : d, trap, border };
   };
   map.weights = wOf;

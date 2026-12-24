@@ -13,6 +13,7 @@ SETUP = """async () => {
   const [{ defaults }, L, { PRESETS }, { localDE }, { sceneUniforms, specOf }, { fractalMapSource, VERT }, G] = await Promise.all(['formula/params.js', 'formula/library.js', 'formula/presets.js', 'formula/de.js', 'core/engine/renderer.js', 'core/engine/glsl.js', 'core/engine/gl.js'].map(f => import('/' + f)));
   const D = defaults(), jobs = window.jobs = [];
   for (const k in PRESETS) jobs.push(['preset ' + k, PRESETS[k].v]);
+  for (const k of ['geode', 'trinity', 'bulbReef']) jobs.push(['edge ' + k, PRESETS[k].v, true]);
   L.FORMULAS.forEach((f, i) => jobs.push(['formula ' + f.id, { ...D, s2F: i }]));
   L.TRANSFORMS.forEach((t, i) => jobs.push(['transform ' + t.id, { ...D, s1T: i + 1, s1TT: 1, btT: i + 1 }]));
   for (let m = 0; m < 5; m++) for (const mix of [0, 1]) jobs.push([`map ${m} mix ${mix}`, { ...D, terrs: 3, mapType: m, mapRepeat: !!mix, mix, warpAmt: 0.4 }]);
@@ -22,6 +23,7 @@ SETUP = """async () => {
   gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer()); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex(null), 0); gl.viewport(0, 0, N, 1);
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 * 4 - 2;
   window.check = i => { const v = jobs[i][1], U = sceneUniforms(v), pts = Array.from({ length: N }, () => [rnd(), rnd(), rnd()]);
+    if (jobs[i][2]) { const wo = localDE(v).weights; for (let k = 0, g = 0; k < N && g < 4e6; g++) { const p = [rnd(), rnd(), rnd()], e = 1 - Math.max(...wo(p)); if (e > 3e-6 && e < 1e-4) pts[k++] = p; } }   // the hair before a border, where only one formula may run
     const pr = G.compileProgram(gl, VERT, fractalMapSource(specOf(U)) + `uniform sampler2D u_pts; void main() { float t; float d = map(texture2D(u_pts, vec2(gl_FragCoord.x / ${N}., .5)).xyz, t); gl_FragColor = vec4(d, t, 0., 1.); }`);
     const t = tex(new Float32Array(pts.flatMap(p => [...p, 1]))); gl.useProgram(pr.prog); G.setUniforms(gl, pr, U); gl.uniform1i(gl.getUniformLocation(pr.prog, 'u_pts'), 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
     const px = new Float32Array(N * 4); gl.readPixels(0, 0, N, 1, gl.RGBA, gl.FLOAT, px); gl.deleteTexture(t); gl.deleteProgram(pr.prog); const m = localDE(v); let bad = 0, n = 0;

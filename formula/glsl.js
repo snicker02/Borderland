@@ -3,8 +3,7 @@
 //   weights   terrWeights(p): how much each territory rules the point p. Outside the borders one weight is 1 and
 //             only that formula runs. Inside a border several run.
 //   one step  z' = Σ wᵢ·fᵢ(z)          (Blend)   or  z' = f_k(z), k picked by the weights and the iteration (Strata)
-//   bound     dz' = Σ wᵢ·|dfᵢ| + G·spread, G ≥ |∇w|, spread = max |fᵢ(z) − z'|
-//             The second term is the slope of the weights themselves. Without it rays overshoot inside borders.
+//   slope     outside the borders a running bound on |dz/dp|; inside, the exact 3×3 derivative (see mapLocal)
 //   scale     MB3D formulas differ up to 20× in natural size (a Mandelbox spans ±6, a bulb ±1.1). Each runs conjugated,
 //             s·f(z/s), so every fractal has about the same radius and blending two of them blends like with like.
 //
@@ -37,22 +36,26 @@ const inst = (rec, tag) => rec.glsl
   .replace(/\$M(\d+)\$/g, (_, k) => `u_${tag}M[${k}]`).replace(/\$_/g, `${tag}_`);
 const decl = (rec, tag) => (rec.nf ? `uniform vec4 u_${tag}F[${Math.ceil(rec.nf / 4)}];\n` : '') + (rec.nm ? `uniform mat3 u_${tag}M[${rec.nm}];\n` : '');
 
-// One step of a converted MB3D function: z → z', dz → dz'.
+// One step of a converted MB3D function: z → z', dz → dz'. With `full` it returns the step's Jacobian J instead of
+// updating dz (borders need it, see mapLocal). The function is called from one place, so it is compiled in once.
 function stepFn(rec, tag, c) {
-  const call = (z, w) => `${tag}_run(${z}.x, ${z}.y, ${z}.z, ${w}, it);`;
-  const plus = c ? ' + d0' : '';
-  if (rec.iso) return `void ${tag}_step(inout vec3 z, inout float dz, float d0, inout M3It it) { float w = dz; ${call('z', 'w')} }\n`;
-  if (rec.analytic) return `void ${tag}_step(inout vec3 z, inout float dz, float d0, inout M3It it) { float w = dz; it.Rout = dot(z, z); it.Rold = it.Rout; ${call('z', 'w')} dz = abs(w)${plus}; }\n`;
-  return `void ${tag}_step(inout vec3 z, inout float dz, float d0, inout M3It it0) {
-  float h = 1e-3 * max(length(z), 1e-2);
-  vec3 f0 = vec3(0.0); mat3 J = mat3(0.0); M3It keep = it0;
+  const scalar = rec.iso ? '' : rec.analytic ? `dz = abs(w0)${c ? ' + d0' : ''};` : `dz = dz * maxStretch(J)${c ? ' + d0' : ''};`;
+  const once = rec.iso || rec.analytic;   // these know their own stretch: outside a border one call is enough
+  return `void ${tag}_step(inout vec3 z, inout float dz, float d0, bool full, inout mat3 J, inout M3It it0) {
+  float h = 1e-3 * max(length(z), 1e-2), w0 = 0.0;
+  vec3 f0 = vec3(0.0); M3It keep = it0;
   for (int k = 0; k < 4; k++) {
     vec3 q = z + (k == 1 ? vec3(h, 0.0, 0.0) : k == 2 ? vec3(0.0, h, 0.0) : k == 3 ? vec3(0.0, 0.0, h) : vec3(0.0));
     M3It it = it0; float w = dz; it.Rout = dot(q, q); it.Rold = it.Rout;
-    ${call('q', 'w')}
-    if (k == 0) { f0 = q; keep = it; } else if (k == 1) J[0] = q - f0; else if (k == 2) J[1] = q - f0; else J[2] = q - f0;
+    ${tag}_run(q.x, q.y, q.z, w, it);
+    if (k == 0) { f0 = q; w0 = w; keep = it; ${once ? 'if (!full) break; ' : ''}} else if (k == 1) J[0] = (q - f0) / h; else if (k == 2) J[1] = (q - f0) / h; else J[2] = (q - f0) / h;
   }
-  dz = dz * maxStretch(J) / h${plus}; z = f0; it0 = keep;
+${once ? `  if (full) {   // where the finite difference straddles a crease it reads far too steep: these functions know their true stretch
+    float s = 1.5 * abs(w0 / dz);
+    J[0] *= min(1.0, s / max(length(J[0]), 1e-20)); J[1] *= min(1.0, s / max(length(J[1]), 1e-20)); J[2] *= min(1.0, s / max(length(J[2]), 1e-20));
+  }
+` : ''}  z = f0; it0 = keep;
+  if (!full) { ${scalar} }
 }
 `;
 }
@@ -79,7 +82,7 @@ function weightsSource({ n, map, rep }) {
 }
 
 export function source(spec) {
-  const { n, f, t, bt, mix } = spec, L = [...NAMES].slice(0, n), cs = [...C].slice(0, n);
+  const { n, f, t, bt, mix, map } = spec, L = [...NAMES].slice(0, n), cs = [...C].slice(0, n);
   const F = f.map(i => FORMULAS[i]), T = t.map(i => (i ? TRANSFORMS[i - 1] : null)), B = bt ? TRANSFORMS[bt - 1] : null;
   let s = GLSL_HELPERS + `
 // Largest singular value of a 3×3 matrix.
@@ -99,13 +102,19 @@ float maxStretch(mat3 J) {
     s += `// ── Territory ${k}: ${F[i].id}${T[i] ? ' after ' + T[i].id : ''}\nuniform vec3 u_seed${k};\nuniform vec4 u_tr${k}; // scale, transform from, to\nuniform float u_sz${k};\n`;
     s += decl(F[i], 'f' + k) + inst(F[i], 'f' + k) + stepFn(F[i], 'f' + k, F[i].usesC);
     if (T[i]) s += decl(T[i], 't' + k) + inst(T[i], 't' + k) + stepFn(T[i], 't' + k, T[i].usesC);
-    s += `void terr${k}(inout vec3 z, inout float dz, float d0, float i, inout M3It it) {\n  z /= u_tr${k}.x;\n${T[i] ? `  if (i >= u_tr${k}.y && i <= u_tr${k}.z) t${k}_step(z, dz, d0, it);\n` : ''}  f${k}_step(z, dz, d0, it);\n  z *= u_tr${k}.x; it.ItResultI++;\n}\n`;
+    s += `void terr${k}(inout vec3 z, inout float dz, float d0, float i, bool full, inout mat3 M, mat3 C, inout M3It it) {
+  mat3 J = mat3(1.0); z /= u_tr${k}.x;
+${T[i] ? `  if (i >= u_tr${k}.y && i <= u_tr${k}.z) { t${k}_step(z, dz, d0, full, J, it); if (full) M = J * M${T[i].usesC ? ' + C' : ''}; }\n` : ''}  f${k}_step(z, dz, d0, full, J, it);
+  if (full) M = J * M${F[i].usesC ? ' + C' : ''};
+  z *= u_tr${k}.x; it.ItResultI++;
+}\n`;
   });
   if (B) s += `// ── Border transform: ${B.id}\n` + decl(B, 'bT') + inst(B, 'bT') + stepFn(B, 'bT', B.usesC);
   s += weightsSource(spec);
   const logs = cs.map((c, i) => (F[i].log ? `w.${c}` : '')).filter(Boolean).join(' + ') || '0.0';
   const idx = cs.map((c, i) => (i ? `${i}.0 * w.${c}` : '')).filter(Boolean).join(' + ') || '0.0';
-  const strata = mix === 1 && n > 1;
+  const strata = mix === 1 && n > 1, blend = n > 1 && !strata;
+  s += 'mat3 outer(vec3 a, vec3 b) { return mat3(a * b.x, a * b.y, a * b.z); }\nfloat borderOf(vec4 w) { return clamp((1.0 - max(max(w.x, w.y), max(w.z, w.w))) * 2.0, 0.0, 1.0); }\n';
   if (strata) s += 'vec4 runSum(vec4 w) { return vec4(w.x, w.x + w.y, w.x + w.y + w.z, 1.0); }\n';
   s += `
 // Shadow rays stop here: outside every ball and moving away from all of them.
@@ -128,14 +137,30 @@ ${L.map(k => `    o = min(o, length(p${k}) - u_bound * u_sz${k});`).join('\n')}
   vec4 w = terrWeights(p);
   float gap = g_gap, wm = max(max(w.x, w.y), max(w.z, w.w));
   bool inB = wm < 0.9999;
+  if (!inB) w = step(vec4(0.5), w);   // one formula alone: a trace of the other, once it has escaped to thousands, would draw a false edge here
   float border = clamp((1.0 - wm) * 2.0, 0.0, 1.0);
-  float G = inB ? u_bSafe * 1.5 * (1.0 + u_warpAmt * u_warpFreq * 0.5) / u_bWidth : 0.0;
   // Each territory's fractal sits in its own frame; the start point blends between frames in a border.
-  vec3 z = vec3(0.0); float dz = 0.0, sp = 0.0;
+  vec3 z = vec3(0.0); float dz = 1.0;
 ${L.map((k, i) => `  z += w.${cs[i]} * p${k};`).join('\n')}
   dz = 1.0;
-  if (inB) { ${L.map((k, i) => `if (w.${cs[i]} > 0.0) sp = max(sp, length(p${k} - z));`).join(' ')} dz += G * sp; }
-  vec3 c = u_juliaMode ? u_juliaC : z;
+${blend ? `  // In a border the weights themselves change from point to point, and bounding that worst-case at every iteration
+  // compounds until the distance is 100× too short: rays then stop at the edge of the border, on a shell that is not
+  // there. So the derivative M = dz/dp is carried exactly: M' = Σ wᵢ·Jᵢ·M + Σ (zᵢ − z')⊗∇wᵢ, and its norm is used.
+  // A bulb sends an escaped point to thousands; even a 0.01% share of that would swamp the blend at the border's edge
+  // and put a false zero there. So an escaped value counts as ESC at most.
+  const float ESC = 8.0; float dn = -1e9;
+  float cap = 0.12 * u_bWidth / (${map === 3 ? Math.max(1, 1.6 * (n - 1)).toFixed(1) : '1.0'} * (1.0 + u_warpAmt * u_warpFreq)) + 0.0006;   // the weights curve within a border: cross it in several steps
+  mat3 M = mat3(1.0); vec4 gx = vec4(0.0), gy = vec4(0.0), gz = vec4(0.0); vec3 gb = vec3(0.0);
+  if (inB) {
+    float e = 0.004 * u_bWidth;
+    vec4 wx = terrWeights(p + vec3(e, 0.0, 0.0)), wy = terrWeights(p + vec3(0.0, e, 0.0)), wz = terrWeights(p + vec3(0.0, 0.0, e));
+    gx = (wx - w) / e; gy = (wy - w) / e; gz = (wz - w) / e;
+    gb = vec3(borderOf(wx), borderOf(wy), borderOf(wz)); gb = (gb - border) / e;
+${L.map((k, i) => `    M += outer(p${k} - z, vec3(gx.${cs[i]}, gy.${cs[i]}, gz.${cs[i]}));`).join('\n')}
+    dz = maxStretch(M);
+  }
+  mat3 C0 = u_juliaMode ? mat3(0.0) : M;
+` : '  mat3 M = mat3(1.0), C0 = mat3(0.0);\n'}  vec3 c = u_juliaMode ? u_juliaC : z;
   float d0 = u_juliaMode ? 0.0 : dz;
 ${L.map(k => `  M3It it${k}; it${k}.J1 = c.x / u_tr${k}.x; it${k}.J2 = c.y / u_tr${k}.x; it${k}.J3 = c.z / u_tr${k}.x; it${k}.Rold = 0.0; it${k}.Rout = 0.0; it${k}.VaryScale = 1.0; it${k}.Dfree1 = 0.0; it${k}.Dfree2 = 0.0; it${k}.ItResultI = 0; it${k}.bFirstIt = 0;`).join('\n')}
 ${B ? '  M3It itT = itA; itT.J1 = c.x; itT.J2 = c.y; itT.J3 = c.z;\n' : ''}  trap = 1e10;
@@ -155,17 +180,22 @@ ${strata ? `  // Strata: which formula runs at iteration i flips where a running
     expSmoothStep(r2);
 ${B ? `    if (border > 0.0 && fi >= u_btAmt.y && fi <= u_btAmt.z) {
       vec3 y = z; float d = dz, a = border * u_btAmt.x;
-      bT_step(y, d, d0, itT);
-      dz = mix(dz, d, a) + G * 2.0 * u_btAmt.x * length(y - z); z = mix(z, y, a);
+      mat3 J = mat3(1.0);
+      bT_step(y, d, d0, ${blend ? 'true' : 'false'}, J, itT);
+${blend ? '      M = M * (1.0 - a) + (J * M) * a + outer(y - z, gb * u_btAmt.x);' : '      dz = mix(dz, d, a);'} z = mix(z, y, a);
     }
 ` : ''}${strata ? `    if (inB) {
       float pick = fract((fi + 0.5) * 0.61803399), acc = 0.0; bool done = false;
-${L.map((k, i) => `      acc += w.${cs[i]};${i < n - 1 ? ` gs = min(gs, abs(pick - acc) / slope.${cs[i]});` : ''} if (!done && w.${cs[i]} > 0.0 && ${i === n - 1 ? 'true' : 'pick < acc'}) { terr${k}(z, dz, d0, fi, it${k}); done = true; }`).join('\n')}
+${L.map((k, i) => `      acc += w.${cs[i]};${i < n - 1 ? ` gs = min(gs, abs(pick - acc) / slope.${cs[i]});` : ''} if (!done && w.${cs[i]} > 0.0 && ${i === n - 1 ? 'true' : 'pick < acc'}) { terr${k}(z, dz, d0, fi, false, M, C0, it${k}); done = true; }`).join('\n')}
     } else {
-${L.map((k, i) => `      if (w.${cs[i]} > 0.5) terr${k}(z, dz, d0, fi, it${k});`).join('\n')}
-    }` : `    vec3 acc = vec3(0.0); float ad = 0.0;
-${L.map((k, i) => `    vec3 z${k} = z; if (w.${cs[i]} > 0.0) { float d = dz; terr${k}(z${k}, d, d0, fi, it${k}); acc += w.${cs[i]} * z${k}; ad += w.${cs[i]} * d; }`).join('\n')}
-    if (inB) { sp = 0.0; ${L.map((k, i) => `if (w.${cs[i]} > 0.0) sp = max(sp, length(z${k} - acc));`).join(' ')} ad += G * min(sp, 4.0 * length(acc) + 2.0); }
+${L.map((k, i) => `      if (w.${cs[i]} > 0.5) terr${k}(z, dz, d0, fi, false, M, C0, it${k});`).join('\n')}
+    }` : `    vec3 acc = vec3(0.0); float ad = 0.0; ${blend ? 'mat3 Ma = mat3(0.0);' : ''}
+${L.map((k, i) => `    vec3 z${k} = z; if (w.${cs[i]} > 0.0) { float d = dz; mat3 m = M; terr${k}(z${k}, d, d0, fi, ${blend ? 'inB' : 'false'}, m, C0, it${k});${blend ? ` if (inB) { float a = length(z${k}); if (a > ESC) { z${k} *= ESC / a; m *= ESC / a; } }` : ''} acc += w.${cs[i]} * z${k}; ad += w.${cs[i]} * d;${blend ? ` if (inB) Ma += w.${cs[i]} * m;` : ''} }`).join('\n')}
+${blend ? `    if (inB) {
+${L.map((k, i) => `      if (w.${cs[i]} > 0.0) Ma += outer(z${k} - acc, vec3(gx.${cs[i]}, gy.${cs[i]}, gz.${cs[i]}));`).join('\n')}
+      M = Ma;
+      float ra = length(acc); if (ra > 3.0) dn = max(dn, (ra - 3.0) / maxStretch(M));   // every escaped iterate gives a valid bound: keep the best
+    }` : ''}
     z = acc; dz = ad;`}
     r2 = dot(z, z);
     if (g_colOn > 0.5) trap = min(trap, r2);
@@ -176,7 +206,7 @@ ${L.map((k, i) => `    vec3 z${k} = z; if (w.${cs[i]} > 0.0) { float d = dz; ter
       else if (length(z) > u_texFracCube * 100.0) { g_texZ = z / length(z); g_texDone = true; }
     }
 #endif
-    if (!(r2 < 1024.0)) break;
+    if (!(r2 < 1024.0)${blend ? ' || (inB && dn > 2.0 * cap)' : ''}) break;${blend ? '   // in a border the step is capped: no need for a longer distance than this' : ''}
   }
   float ti = ${idx};
   g_boxCol = ti + 0.5; g_sphCol = 0.0;
@@ -187,13 +217,14 @@ ${L.map((k, i) => `    vec3 z${k} = z; if (w.${cs[i]} > 0.0) { float d = dz; ter
   if (u_colorSource == 1) trap = ti * u_foldColW * 2.5;
   else if (u_colorSource == 2) trap = trap * 0.5 + ti * u_foldColW * 2.5;
   else if (u_colorSource == 3) trap = border * u_foldColW * 5.0;
-  float r = min(sqrt(r2), 1e15), lin = (r - 2.0) / dz, lg = r < 2.0 ? lin : 0.5 * r * log(r) / dz;   // r < 2: never escaped, inside
+${blend ? '  if (inB) dz = maxStretch(M) * (0.7 + 0.5 * u_bSafe);\n' : ''}  float r = min(sqrt(r2), 1e15), lin = (r - 2.0) / dz, lg = r < 2.0 ? lin : 0.5 * r * log(r) / dz;   // r < 2: never escaped, inside
   float d = mix(lin, min(lg, far), ${logs});
   float safe = 1.0;   // see SAFE in names.js: some formulas' estimates are too long, and rays would jump the surface
 ${L.map((k, i) => { const f = F[i].safe * (T[i] ? T[i].safe : 1); return f < 1 ? `  if (w.${cs[i]} > 0.0) safe = min(safe, ${f.toFixed(4)});` : ''; }).filter(Boolean).join('\n')}
 ${B && B.safe < 1 ? `  if (border > 0.0) safe *= mix(1.0, ${B.safe.toFixed(4)}, min(1.0, u_btAmt.x * 2.0));` : ''}
-  g_raw = max(d, o);
+${blend ? '  if (inB) d = max(d, min(dn, 1.0));\n' : ''}  g_raw = max(d, o);
   if (d > 0.0) d *= safe * u_guard;
+${blend ? '  if (inB) d = min(d, cap);\n' : ''}
 ${n > 1 ? '  if (!inB) d = min(d, gap + 0.01 * u_bWidth + 0.0006);   // the border ahead has a geometry of its own: do not jump into it\n' : ''}${strata ? '  if (inB) d = min(d, 0.8 * gs + 0.002 * u_bWidth + 0.0006);\n' : ''}  d = max(d, o);
   return d == d ? d : 1e-3;   // a formula that divides by zero gives NaN: step past it
 }
