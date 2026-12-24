@@ -1,4 +1,4 @@
-# Borderland v1.3.0
+# Borderland v1.4.0
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -43,10 +43,10 @@ For a point *p*, each territory has a weight wᵢ(p). Outside the borders one we
 
 ```
 z'  = Σ wᵢ · sᵢ·fᵢ(z / sᵢ)          sᵢ brings every formula to about the same size
-dz' = Σ wᵢ · |dfᵢ| + G · spread     G bounds the slope of the weights
+M'  = Σ wᵢ · Jᵢ·M + Σ (zᵢ − z')⊗∇wᵢ     inside a border: M = dz/dp, Jᵢ = the step's 3×3 derivative
 ```
 
-The second term of dz' accounts for the weights changing from place to place. Outside a border, steps are also capped by the distance to the nearest border, because it has geometry the local formula knows nothing about. Formulas with an analytic derivative in MB3D use it. For the rest, the local stretch is the largest singular value of a finite-difference Jacobian of that single step. In **Strata** mode the formula order flips at thin walls in space, each with different geometry behind it, so a step never passes the nearest wall.
+Inside a **Blend** border the full 3×3 derivative M is carried along, including how the weights change from place to place, and its largest stretch gives the distance. A simple bound there compounds at every iteration until rays stop on a shell that does not exist. Outside a border, steps are also capped by the distance to the nearest border, because it has geometry the local formula knows nothing about. Formulas with an analytic derivative in MB3D use it. For the rest, the local stretch is the largest singular value of a finite-difference Jacobian of that single step. In **Strata** mode the formula order flips at thin walls in space, each with different geometry behind it, so a step never passes the nearest wall.
 
 **Cuts.** If a distance estimate is too long, rays jump through the surface: patches vanish, and the holes slide as you turn. Three things prevent that: a measured safe step for each formula and transform (`SAFE` in `formula/names.js`), the wall limit above, and *Iteration → Prevent Cuts in Surfaces*, which fires test rays through your scene in the background, compares them with very fine ones and shortens the steps if needed (`formula/guard.js`). If a cut still shows, lower *Step Factor*.
 
@@ -66,6 +66,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.4.0** — Fix: blended borders now show their real surface instead of a false shell covered in lines and shreds, most visible in Cracked Geode. Presets with blended borders look different and more detailed; those frames take longer to render.
 - **1.3.0** — Fix: patches of a surface no longer vanish and slide around as you turn the view, above all in Strata mode.
 - **1.2.0** — Opens and switches formulas far faster on Windows: building a new combination takes about a second instead of 20 or more.
 - **1.1.0** — Much faster: the view stays smooth while you drag and sharpens when you stop, and full-quality frames take about half the time.
