@@ -7,10 +7,9 @@
 import { State } from './engine/state.js';
 import { Renderer, sceneUniforms } from './engine/renderer.js';
 import { Sequencer, MODE } from './engine/sequencer.js';
-import { cameraBasis } from './engine/camera.js';
+import { cameraBasis, pixelRay } from './engine/camera.js';
 import { probePixel, pickPixel, makeDE, marchInfo, suggestVolumeShell } from './engine/de.js';
 import { ENV_PRESETS, proceduralEnv, imageEnv, looksLikePanorama } from './engine/environment.js';
-import { pixelRay, lightWorldPos, extraLightPos } from './engine/camera.js';
 import { renderImage, canvasToPngBlob, downloadBlob, stamp, Cancelled } from './engine/export.js';
 import { ZipWriter } from './engine/zip.js';
 import { gradientSpec, drawGradientPreview, GRADIENTS, IRIS_GRADIENT, encodeIrisLut } from './engine/gradients.js';
@@ -25,10 +24,11 @@ import { Panel } from './ui/panel.js';
 import { MutationGrid, breed } from './ui/mutation.js';
 import { initMobileTabs } from './ui/mobiletabs.js';
 import { initKit } from './ui/kitglue.js';
+import { setupLights } from './ui/lights.js';
 import { PresetGallery, buildBar } from './ui/simple.js';
 import { proceduralTexture, imageTexture, TEX_KEYS } from './engine/textures.js';
 
-export const ENGINE_VERSION = '1.11.0';
+export const ENGINE_VERSION = '1.12.0';
 export const VERSION = F.version;
 const BRAND = brand();
 const FILE = BRAND.filePrefix;
@@ -680,7 +680,8 @@ $('footRight').append(copyBtn, row(loadBtn, resetAllBtn), row(saveProjBtn, openP
 // Phones: panel sections become tabs under the viewer (after the footers exist).
 // With snicker-kit (the shared snicker02 desktop controls, loaded by the app's index.html) the groups become its
 // palettes (desktop) and tabs (phones); without it, the docks and Organon's own phone tabs.
-const kit = window.SnickerKit ? initKit({ panel, undo: () => undo(), redo: () => redo(),
+const lights = setupLights({ state, stage: $('stage'), canvas, el, toast, pushHistory: () => pushHistory() });
+const kit = window.SnickerKit ? initKit({ panel, lightsBtn: lights.button, undo: () => undo(), redo: () => redo(),
   history: () => ({ undo: undoStack.length > 0, redo: redoStack.length > 0 }),
   exportImage: (W, H) => exportCanvas(W, H), resetAll: () => resetAllBtn.click(), random: () => rebirthBtn.click(),
   openProject: () => openProjBtn.click(), simpleBar,
@@ -689,6 +690,7 @@ const kit = window.SnickerKit ? initKit({ panel, undo: () => undo(), redo: () =>
     const [w, h] = stageSize(), k = Math.max(1, 1920 / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k);
     return exportCanvas(W, H);
   } }) : null;
+if (!kit) $('ui')?.append(lights.button);
 if (!kit) initMobileTabs({ app: $('app'), panel, stage: $('stage') });
 syncUndoButtons();
 
@@ -1217,7 +1219,6 @@ canvas.addEventListener('dblclick', e => { if (performance.now() - synthDblAt > 
 // ── Click tools (View & Navigation › Click Tools) ───────────────────────────
 // A click without a drag runs the selected tool: put a light just off the
 // surface you clicked, or zoom ×2 into that point. Drags still orbit.
-const LIGHT_KEYS = { 1: ['lightX', 'lightY', 'lightZ', 'lightRelative', null, 'Main light'], 2: ['light2X', 'light2Y', 'light2Z', 'light2Relative', 'light2On', 'Light 2'], 3: ['light3X', 'light3Y', 'light3Z', 'light3Relative', 'light3On', 'Light 3'] };
 // A click is one pointer pressed and released within 4 px (10 px for touch).
 // A second finger (pinch / two-finger pan) cancels it.
 let clickDown = null, clickMulti = false;
@@ -1231,28 +1232,17 @@ canvas.addEventListener('pointerup', e => {
   if (!clickDown || clickDown.id !== e.pointerId) return;
   const d = clickDown, multi = clickMulti; clickDown = null; clickMulti = false;
   if (multi || Math.hypot(e.clientX - d.x, e.clientY - d.y) > (d.touch ? 10 : 4)) return;
+  if (lights.click(e.offsetX, e.offsetY)) return;
   const mode = state.values.clickMode | 0;
   if (mode) clickTool(mode, e.offsetX, e.offsetY);
 });
 
 function clickTool(mode, px, py) {
+  if (mode >= 1 && mode <= 3) { lights.place(mode, px, py); return; }
   const v = state.values;
   const hit = pickPixel(v, px, py, canvas.clientWidth, canvas.clientHeight);
   if (!(hit.t >= 0)) { toast('No surface there'); return; }
-  if (mode >= 1 && mode <= 3) {
-    const [kx, ky, kz, kRel, kOn, name] = LIGHT_KEYS[mode];
-    const off = (v.lightPlace ?? 0.3) * hit.t;
-    let P = [hit.p[0] + hit.n[0] * off, hit.p[1] + hit.n[1] * off, hit.p[2] + hit.n[2] * off];
-    if (v[kRel]) { // stored as a camera-space offset (+X right, +Y up, +Z back)
-      const c = hit.cam, q = [P[0] - c.eye[0], P[1] - c.eye[1], P[2] - c.eye[2]];
-      const dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-      P = [dt(q, c.right), dt(q, c.up), -dt(q, c.forward)];
-    }
-    pushHistory();
-    state.setMany({ [kx]: P[0], [ky]: P[1], [kz]: P[2], ...(kOn ? { [kOn]: true } : {}) });
-    toast(`${name} placed ${off.toPrecision(2)} off the surface`);
-    flashMarkers();
-  } else if (mode === 4) {
+  if (mode === 4) {
     // Keep the eye, look at the clicked point, halve the distance to it.
     const e0 = hit.eye, t = hit.p;
     const o = [e0[0] - t[0], e0[1] - t[1], e0[2] - t[2]];
@@ -1262,37 +1252,6 @@ function clickTool(mode, px, py) {
     state.setMany({ targetX: t[0], targetY: t[1], targetZ: t[2], rotY: a, rotX: b, dist: d1, ...(d1 < 0.05 && !v.deepZoom ? { deepZoom: true } : {}) });
     toast(`Zoom ×${(5 / d1).toPrecision(3)}` + (d1 < 0.05 && !v.deepZoom ? ' · Deep Zoom on' : ''));
   }
-}
-
-// Light markers: where each light is, shown while a light tool is selected
-// (and briefly after placing one).
-const markerLayer = el('div', 'light-markers');
-$('stage').append(markerLayer);
-const markers = [1, 2, 3].map(n => { const m = el('div', 'light-marker', n === 1 ? 'L' : 'L' + n); markerLayer.append(m); return m; });
-let markerFlashUntil = 0;
-function flashMarkers() { markerFlashUntil = performance.now() + 2500; }
-function updateMarkers() {
-  const v = state.values, mode = v.clickMode | 0;
-  const show = (mode >= 1 && mode <= 3) || performance.now() < markerFlashUntil;
-  markerLayer.style.display = show ? '' : 'none';
-  if (!show) return;
-  const cam = cameraBasis(v), w = canvas.clientWidth, h = canvas.clientHeight, s0 = Math.min(w, h);
-  const pos = [lightWorldPos(v, cam), extraLightPos(v, cam, 2), extraLightPos(v, cam, 3)];
-  const on = [true, !!v.light2On, !!v.light3On];
-  const cols = [v.lightColor, v.light2Color, v.light3Color];
-  markers.forEach((m, i) => {
-    const q = [pos[i][0] - cam.eye[0], pos[i][1] - cam.eye[1], pos[i][2] - cam.eye[2]];
-    const x = q[0] * cam.right[0] + q[1] * cam.right[1] + q[2] * cam.right[2];
-    const y = q[0] * cam.up[0] + q[1] * cam.up[1] + q[2] * cam.up[2];
-    const z = q[0] * cam.forward[0] + q[1] * cam.forward[1] + q[2] * cam.forward[2];
-    const visible = on[i] && z > 1e-9;
-    m.style.display = visible ? '' : 'none';
-    if (!visible) return;
-    m.style.left = `${w / 2 + x / z * v.lens * s0}px`;
-    m.style.top = `${h / 2 - y / z * v.lens * s0}px`;
-    m.style.borderColor = cols[i] || '#fff';
-    m.classList.toggle('active', i + 1 === mode);
-  });
 }
 
 // Deep Zoom hint: once, when the view gets closer than the classic surface
@@ -1468,7 +1427,7 @@ function frame(now) {
     }
   }
 
-  updateMarkers();
+  lights.update();
   if (now - hudTimer > 200) {
     hudTimer = now;
     if (!recorder) syncRecInfo(); // keeps the Record summary true to keys / layout

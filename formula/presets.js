@@ -19,7 +19,7 @@ function scene(terr, o = {}) {
   if (bt) { v.btT = T_INDEX[bt[0]]; Object.assign(v, settings(TRANSFORMS[T_INDEX[bt[0]] - 1], 'btQ', bt[1] || {})); v.btAmt = bt[2] ?? 0.6; v.btFrom = bt[3] ?? 0; v.btTo = bt[4] ?? 1; }
   if (palette) v.palette = G(palette);
   const out = { ...defaults(), ...v, ...rest };
-  for (const id of ['showSeeds', 'smoothMove', 'renderScale', 'maxSamples', 'exportSamples', 'recMode', 'recRes', 'recFps', 'recQuality', 'recFormat', 'recSamples']) delete out[id];   // how you work, not what the scene is
+  for (const id of ['showSeeds', 'showLights', 'lightPlace', 'clickMode', 'smoothMove', 'renderScale', 'maxSamples', 'exportSamples', 'recMode', 'recRes', 'recFps', 'recQuality', 'recFormat', 'recSamples']) delete out[id];   // how you work, not what the scene is
   return out;
 }
 const P = (label, group, terr, o) => ({ label, group, v: scene(terr, o) });

@@ -1,4 +1,4 @@
-# Borderland v1.4.4
+# Borderland v1.5.0
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -27,6 +27,15 @@ Territory colouring (*Color & Lens → Color Source*) tints each territory. *Mat
 
 Path tracing, lights, materials, animation, MP4 / WebM video, project files and discovery strings come from the shared [Organon](https://github.com/snicker02/Organon) engine.
 
+## Lights
+
+Press **Lights** in the top bar. Every light gets a handle in the view:
+
+- **Drag** it: the light follows the surface under the pointer. *Light Distance from Surface* (Atmosphere & Light) sets how far off it stays.
+- **Shift + drag** keeps its distance from the camera. The **wheel** over a handle moves it nearer or further.
+- **+ Light 2** or **+ Light 3**, then a click on the picture, adds a light there. The swatches set the colours, ✕ turns a light off.
+- A light outside the view waits at the edge with a dashed outline: drag it in.
+
 ## Run
 
 ES modules need a local server:
@@ -35,7 +44,7 @@ ES modules need a local server:
 python3 -m http.server 8000
 ```
 
-`core/` is a copy of Organon with the speed changes marked 1.9.0 to 1.11.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
+`core/` is a copy of Organon with the speed changes marked 1.9.0 to 1.12.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
 
 ## How it works
 
@@ -66,6 +75,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.5.0** — Place the lights with the mouse: press **Lights** in the top bar, then drag a light over the fractal, or add Light 2 and 3 with a click where you want them. Scenes with extra lights also render and path-trace much faster.
 - **1.4.4** — Path-traced exports are much faster, and a new scene starts tracing in seconds instead of nearly half a minute. Exports now show the time left.
 - **1.4.3** — Fix: surfaces stay solid with strong warps and on the gyroid map, without shredded patches, rings or thin false sheets along the borders. Step Factor now stops at 1, because higher values cut holes, and changing it no longer darkens the picture.
 - **1.4.2** — Fix: blended borders with a bulb no longer turn into rods and slabs with sliced-off ends, and Strata scenes no longer lose surfaces on other territory maps. Presets with a bulb or box next to another formula look smoother and more solid.
