@@ -1,4 +1,4 @@
-# Borderland v1.4.0
+# Borderland v1.4.1
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -35,7 +35,7 @@ ES modules need a local server:
 python3 -m http.server 8000
 ```
 
-`core/` is a copy of Organon with the speed changes marked 1.9.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
+`core/` is a copy of Organon with the speed changes marked 1.9.x (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
 
 ## How it works
 
@@ -66,6 +66,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.4.1** — Fix: saving a path-traced image no longer freezes the browser or turns the view dark. Offline video and frame renders get the same fix.
 - **1.4.0** — Fix: blended borders now show their real surface instead of a false shell covered in lines and shreds, most visible in Cracked Geode. Presets with blended borders look different and more detailed; those frames take longer to render.
 - **1.3.0** — Fix: patches of a surface no longer vanish and slide around as you turn the view, above all in Strata mode.
 - **1.2.0** — Opens and switches formulas far faster on Windows: building a new combination takes about a second instead of 20 or more.

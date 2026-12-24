@@ -1,4 +1,4 @@
-# Organon v1.9.0
+# Organon v1.9.1
 
 **Organon** (ὄργανον, Greek for "instrument") is the shared engine behind Brad's 3D fractal explorers: [Kyma](https://github.com/snicker02/Kyma) (Amazing Surf) and [Eidos](https://github.com/snicker02/Eidos) (Kaleidoscopic IFS). It is a progressive WebGL1 raymarcher plus the app shell around it. It has no dependencies and no build step.
 
@@ -130,6 +130,7 @@ Organon uses semantic versioning. A minor version adds to the contract and a maj
 - **1.3.0** (Dec 2026): opt-in shader defines for formulas whose DE is only a loose bound away from the surface (`STRANDED_AS_MISS`, `VOL_BY_LENGTH` / `VOL_LEN_K`, `SHADOW_HARD`; see the formula contract). With none of them defined, the generated shader is unchanged, so Kyma, Eidos and Pyxis render identically.
 - **1.4.0** (Dec 2026): opt-in `NORMAL_PIX` (normals over at least k pixels), for the surface and path-traced modes. With it undefined the shader is unchanged.
 - **1.5.0** (Dec 2026): opt-in `HIT_PIX` (hit the level set k pixels out). With it undefined the shader is unchanged.
+- **1.9.1** (Dec 2026): image, frame and offline video renders draw each sample a band of rows at a time and size each batch from measured GPU time (about 40 ms). Before, whole 512×512 tiles were queued by animation-frame timing, which hides a backlog: heavy path-traced exports froze the page and could reset the GPU. `renderImage` takes `onCompile`, can be cancelled while a shader builds, and keeps going in a hidden tab.
 - **1.9.0** (Dec 2026): opt-in `lean: true` on the formula object. A per-frame pixel budget follows the GPU's speed: while the picture changes the live view renders smaller, and once still it renders at full size a band of rows at a time (needs a `smoothMove` bool param). The ground plane is compiled out while it is off (`NO_GROUND`). `HAS_BOUND` (with `bool leftBound(vec3 p, vec3 rd)` in the formula) ends shadow rays that leave the fractal. In the plain surface mode the march, normal, AO and shadow share one loop with a single `map()` call (`ONE_MAP`), and the start-up program is that one: on Direct3D 11 (RTX 4090) a build went from 24 s to 0.55 s. `HAS_RAW` lets a formula shorten its steps without darkening shadows, AO or glow: it writes its true distance to `g_raw`. `SHADOW_STEPS` sets the shadow ray's step limit. Normals use one DE call site for every app, for faster shader builds; `HIT_PIX` no longer applies in Deep Zoom.
 - **1.8.0** (Dec 2026): **Simple / My setup / Full** and preset pictures.
   - `kit/` is Organon's copy of snicker-kit with the three setups. An app opts in by loading `core/kit/snicker-kit.css` and `core/kit/snicker-kit.js` in `index.html` instead of the shared ones. With the shared kit, or none, the app looks as before.
