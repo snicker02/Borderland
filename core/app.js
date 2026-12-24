@@ -28,7 +28,7 @@ import { initKit } from './ui/kitglue.js';
 import { PresetGallery, buildBar } from './ui/simple.js';
 import { proceduralTexture, imageTexture, TEX_KEYS } from './engine/textures.js';
 
-export const ENGINE_VERSION = '1.9.0';
+export const ENGINE_VERSION = '1.9.1';
 export const VERSION = F.version;
 const BRAND = brand();
 const FILE = BRAND.filePrefix;
@@ -887,15 +887,23 @@ var recInfoReady = true;
 $('saveRes').addEventListener('change', syncRecInfo);
 new ResizeObserver(() => syncRecInfo()).observe(canvas);
 
+function renderStill(v, W, H) {
+  const label = `Rendering ${W}×${H} · ${Math.min(v.exportSamples, renderer.sampleCap)} spp`;
+  showProgress(label);
+  return renderImage(renderer, sceneUniforms(v, effectiveScale(v, performance.now())), W, H, v.exportSamples, {
+    onProgress: p => { $('progressLabel').textContent = label; setProgress(p); },
+    onCompile: () => { $('progressLabel').textContent = 'Building the shader…'; },
+    isCancelled: () => cancelRequested,
+  });
+}
+
 // A finished, multi-sample render at W × H (the snicker-kit Export panel uses it).
 async function exportCanvas(W, H) {
   if (busy) throw new Error('busy');
   const v = { ...state.values };
   busy = true;
-  showProgress(`Rendering ${W}×${H} · ${Math.min(v.exportSamples, renderer.sampleCap)} spp`);
   try {
-    const scene = sceneUniforms(v, effectiveScale(v, performance.now()));
-    return await renderImage(renderer, scene, W, H, v.exportSamples, { onProgress: setProgress, isCancelled: () => cancelRequested });
+    return await renderStill(v, W, H);
   } finally { busy = false; hideProgress(); renderer.resetLive(); }
 }
 
@@ -904,10 +912,8 @@ async function saveImage() {
   const [W, H] = exportSize();
   const v = { ...state.values };
   busy = true;
-  showProgress(`Rendering ${W}×${H} · ${Math.min(v.exportSamples, renderer.sampleCap)} spp`);
   try {
-    const scene = sceneUniforms(v, effectiveScale(v, performance.now()));
-    const out = await renderImage(renderer, scene, W, H, v.exportSamples, { onProgress: setProgress, isCancelled: () => cancelRequested });
+    const out = await renderStill(v, W, H);
     downloadBlob(await canvasToPngBlob(out), `${FILE}-${W}x${H}-${stamp()}.png`);
     toast('Saved');
   } catch (e) {

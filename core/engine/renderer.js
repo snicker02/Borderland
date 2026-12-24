@@ -453,7 +453,7 @@ export class Renderer {
       u_blend: 1 / (sampleIndex + 1),
       u_sampleIndex: sampleIndex,
     });
-    if (rows) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, rows[0], dst.w, rows[1]); }
+    if (rows) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, rows[0], rows[2] || dst.w, rows[1]); }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (rows) gl.disable(gl.SCISSOR_TEST);
     return true;
