@@ -378,7 +378,8 @@ body.sk-simple .org-bar, body.sk-mysetup .org-bar { position: absolute; left: 50
 body.sk-mysetup .org-bar:not(:has(.org-b:not(.sk-lv-off):not([hidden]))) { display: none; }
 .org-b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border: 0; border-radius: 10px; background: transparent; color: #eef0ff; font: 600 14px system-ui, -apple-system, "Segoe UI", sans-serif; white-space: nowrap; cursor: pointer; }
 .org-b[hidden] { display: none; }
-.org-b:hover { background: rgba(255,255,255,0.12); }
+.org-b.on { background: #eef0ff; color: #14141c; }
+.org-b:not(.on):hover { background: rgba(255,255,255,0.12); }
 .org-b:focus-visible, .pg-t:focus-visible, .pg-x:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .org-b svg { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 body.sk-simple .toast, body.sk-mysetup .toast { bottom: calc(84px + env(safe-area-inset-bottom)); }

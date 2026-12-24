@@ -33,6 +33,9 @@ precision highp float;
 varying vec2 v_uv;
 uniform sampler2D u_tex;
 uniform int u_tonemap; // 0 = legacy v1 curve, 1 = filmic (ACES fit) + sRGB gamma
+uniform float u_grain; // Photo Look (1.13.0): film grain, strongest in the mid tones
+uniform vec2 u_grainOff;
+float grainHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   vec3 col = max(texture2D(u_tex, v_uv).rgb, vec3(0.0));
   if (u_tonemap == 1) {
@@ -40,6 +43,11 @@ void main() {
     col = pow(col, vec3(1.0 / 2.2));
   } else {
     col = pow(col, vec3(0.8));
+  }
+  if (u_grain > 0.0) {
+    vec2 g = gl_FragCoord.xy + u_grainOff;
+    float n = grainHash(g) + grainHash(g + 71.7) - 1.0, y = dot(col, vec3(0.3, 0.59, 0.11));
+    col = clamp(col + n * u_grain * 0.09 * (0.35 + 2.6 * y * (1.0 - y)), 0.0, 1.0);
   }
   gl_FragColor = vec4(col, 1.0);
 }
@@ -1312,9 +1320,59 @@ float shadowVis(vec3 ro, vec3 rd, float maxT, float eps) {
   return 1.0;
 }
 
+#ifdef HAS_PHOTO
+// ═══ Photo Look (1.13.0) ═══════════════════════════════════════════════════
+// A soft backdrop with out-of-focus highlights, light that passes through thin parts, fine surface grain and a wet
+// sheen. The light through thin parts and the surface need the one-loop tracer (ONE_MAP).
+uniform vec3  u_phTop;
+uniform vec3  u_phBot;
+uniform float u_phBokeh;
+uniform float u_phDisc;
+uniform float u_phGlow;
+uniform float u_phDeep;    // world units
+uniform vec3  u_phFlesh;
+uniform float u_phSkin;
+uniform float u_phSkinF;   // cells per world unit
+uniform float u_phWet;
+vec3 photoBack(vec3 d) {
+  float y = clamp(d.y * 0.75 + 0.5, 0.0, 1.0);
+  vec3 c = mix(toLin(u_phBot), toLin(u_phTop), smoothstep(0.05, 0.95, y));
+  if (u_phBokeh <= 0.0) return c / u_brightness;
+  vec2 a = vec2(atan(d.x, -d.z), asin(clamp(d.y, -1.0, 1.0)));
+  for (int k = 0; k < 2; k++) {
+    float cells = k == 0 ? 20.0 : 34.0;   // whole number round the circle: no seam
+    vec2 g = a * cells / 6.2831853 + (k == 0 ? 0.0 : 0.37), id = floor(g);
+    id.x = mod(id.x, cells);
+    vec2 h = hash22(id + 17.3 * float(k + 1)), h2 = hash22(id + 91.7 + 5.0 * float(k));
+    float r = (0.2 + 0.24 * h2.x) * u_phDisc;
+    float q = length((fract(g) - 0.5 - (h - 0.5) * max(0.0, 1.0 - 2.0 * r)) * vec2(cos(a.y), 1.0)) / r;
+    float disc = (1.0 - smoothstep(0.86, 1.0, q)) * (0.72 + 0.28 * smoothstep(0.5, 0.92, q));
+    c += disc * step(0.45, h2.y) * (0.25 + h.y) * u_phBokeh * (k == 0 ? 0.5 : 0.32) * (toLin(u_phTop) + 0.03);
+  }
+  return c / u_brightness;   // the colours you pick are the colours you see, whatever the exposure
+}
+float skinNoise(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  vec4 a = vec4(hash13(i), hash13(i + vec3(1, 0, 0)), hash13(i + vec3(0, 1, 0)), hash13(i + vec3(1, 1, 0)));
+  vec4 b = vec4(hash13(i + vec3(0, 0, 1)), hash13(i + vec3(1, 0, 1)), hash13(i + vec3(0, 1, 1)), hash13(i + vec3(1)));
+  a = mix(a, b, f.z); vec2 m = mix(a.xz, a.yw, f.x); return mix(m.x, m.y, f.y);
+}
+#endif
+
 vec3 skyLight(vec3 d) {
   if (u_envMode > 0) return toLin(envDir(d, 2.0)) * u_ptSky;
+#ifdef HAS_PHOTO
+  float up = d.y * 0.5 + 0.5;
+  return (mix(toLin(u_phBot), toLin(u_phTop), up) + toLin(u_ptSkyColor) * up * up) * u_ptSky;
+#endif
   return toLin(u_ptSkyColor) * mix(0.12, 1.0, d.y * 0.5 + 0.5) * u_ptSky;
+}
+
+vec3 backdrop(vec3 rd, vec2 screenUv) {
+#ifdef HAS_PHOTO
+  if (u_envMode == 0) return photoBack(rd);
+#endif
+  return toLin(u_envMode > 0 ? envBackground(rd, screenUv) : u_bgColor);
 }
 
 #ifdef ONE_MAP
@@ -1326,13 +1384,16 @@ void main() {
   primaryRay(ro, rd, pix, screenUv);
   g_pix = pix; g_cnt = 0.0;
 
-  vec3 bgPrimary = toLin(u_envMode > 0 ? envBackground(rd, screenUv) : u_bgColor);
+  vec3 bgPrimary = backdrop(rd, screenUv);
   vec3 acc = vec3(0.0), thr = vec3(1.0), lightCol = toLin(u_lightColor) * u_ptSun;
   float tPrimary = -1.0, eps0 = 0.0003 / u_detail;
   float metal = u_ptMetal, rough = u_ptRough;
   int ph = 0, k = 0, b = 0, steps = 0, li = 0;   // ph: 0 march, 1 normal, 2 shadow ray to light li, 3 next bounce, 4 next light
   bool noShadow = false; vec3 lCol = lightCol;
   float t = 0.0, m_lo = 0.0, m_hi = -1.0, trap = 0.0, eN = 0.0, st = 0.0, ld = 0.0, ndl = 0.0;
+#ifdef HAS_PHOTO
+  vec3 thruDir = vec3(0.0); float thruLen = 0.0; int thru = 0;   // ph 5: does light come through here?
+#endif
   vec3 p = vec3(0.0), n = vec3(0.0), kv = vec3(0.0), l = vec3(0.0), albedo = vec3(0.0), fres = vec3(0.0);
   for (int i = 0; i < 9000; i++) {
     vec3 q = ro + rd * t;
@@ -1340,6 +1401,9 @@ void main() {
       kv = k == 0 ? vec3(1.0, -1.0, -1.0) : k == 1 ? vec3(-1.0, -1.0, 1.0) : k == 2 ? vec3(-1.0, 1.0, -1.0) : vec3(1.0);
       q = p + kv * eN;
     } else if (ph == 2) q = p + n * eN * 2.0 + l * st;
+#ifdef HAS_PHOTO
+    else if (ph == 5) q = p + thruDir * thruLen;
+#endif
     float tr;
     float d = map(q, tr), dc = clearance(d);
     if (ph == 0) {
@@ -1385,8 +1449,40 @@ void main() {
         vec3 F0 = mix(vec3(0.04), albedo, metal);
         fres = F0 + (1.0 - F0) * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
         li = 0; ph = 4;
+#ifdef HAS_PHOTO
+        metal = u_ptMetal; rough = u_ptRough;
+        if (b == 0 && u_phSkin > 0.0) {
+          vec3 sp = p * u_phSkinF; vec2 h = vec2(0.35, 0.0);
+          float s0 = skinNoise(sp) + 0.5 * skinNoise(sp * 2.7);
+          vec3 g = vec3(skinNoise(sp + h.xyy) + 0.5 * skinNoise((sp + h.xyy) * 2.7), skinNoise(sp + h.yxy) + 0.5 * skinNoise((sp + h.yxy) * 2.7), skinNoise(sp + h.yyx) + 0.5 * skinNoise((sp + h.yyx) * 2.7)) - s0;
+          vec3 nb = normalize(n - (g - n * dot(g, n)) * u_phSkin * 0.9);
+          if (dot(nb, rd) < -0.02) n = nb;
+          albedo *= 1.0 + (s0 - 0.75) * 0.35 * u_phSkin;
+        }
+        if (u_phWet > 0.0) {   // a thin film: glossier, and slightly deeper colour
+          rough = mix(rough, 0.1, u_phWet * (1.0 - metal));
+          fres = max(fres, vec3((0.04 + 0.96 * pow(1.0 - max(dot(n, -rd), 0.0), 5.0)) * (1.0 + 0.8 * u_phWet)));
+          fres = min(fres, vec3(1.0));
+        }
+        if (u_phGlow > 0.0 && b < 3 && rnd() < 0.5 * min(u_phGlow, 1.0) * (1.0 - metal)) {
+          thruDir = cosineDir(-n); thruLen = -log(max(rnd(), 1e-4)) * u_phDeep + eN * 6.0; thru = 1; ph = 5;
+        }
+#endif
       }
-    } else {
+    }
+#ifdef HAS_PHOTO
+    else if (ph == 5) {
+      // Two tries, the second nearer. Outside again on the far side: light arriving there reaches this point, coloured
+      // by the way through. Otherwise this path is an ordinary diffuse one.
+      ph = 4;
+      if (dc > eN * 4.0) {
+        p += thruDir * thruLen; n = thruDir;
+        albedo = mix(pow(max(albedo, vec3(0.0)), vec3(0.75)), toLin(u_phFlesh), 0.35) * exp(-thruLen / u_phDeep * (1.0 - toLin(u_phFlesh)) * 0.35) * max(1.0, u_phGlow);
+        metal = 0.0; rough = 1.0; fres = vec3(0.0);
+      } else if (thru == 1) { thru = 2; thruLen = thruLen * 0.35 + eN * 6.0; ph = 5; }
+    }
+#endif
+    else {
       steps++;
       if (dc < eN && !noShadow) { li++; ph = 4; }
       else {
@@ -1465,7 +1561,7 @@ void main() {
   primaryRay(ro, rd, pix, screenUv);
   g_pix = pix; g_cnt = 0.0;
 
-  vec3 bgPrimary = toLin(u_envMode > 0 ? envBackground(rd, screenUv) : u_bgColor);
+  vec3 bgPrimary = backdrop(rd, screenUv);
   vec3 acc = vec3(0.0), thr = vec3(1.0);
   float tPrimary = -1.0;
   bool primaryGround = false;
@@ -1698,6 +1794,7 @@ export function fractalFrag(spec = {}, opts = {}) {
     + (o.dz ? '#define DEEP_ZOOM\n' : '')
     + (o.es ? '#define HAS_EXPSM\n' : '')
     + (o.ng ? '#define NO_GROUND\n' : '')
+    + (o.ph && (o.mode | 0) === 1 ? '#define HAS_PHOTO\n' : '')
     + (o.ng && !o.mat && !o.dz && (o.mode | 0) < 2 ? '#define ONE_MAP\n' : '');
   return head + PRELUDE + '// ── formula ──\n' + F.glsl.uniforms + '\n' + COMMON + CORE_GLOBALS + F.glsl.source(f) + TAIL;
 }

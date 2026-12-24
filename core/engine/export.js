@@ -65,7 +65,7 @@ export async function renderImage(renderer, scene, W, H, samples, { onProgress, 
           }
           [src, dst] = [dst, src];
         }
-        renderer.drawDisplay(src.tex, out8, scene.__tonemap | 0);
+        renderer.drawDisplay(src.tex, out8, scene.__tonemap | 0, scene.__mode === 1 ? scene.__grain || 0 : 0, [x, y]);
         gl.readPixels(0, 0, tw, th, gl.RGBA, gl.UNSIGNED_BYTE, buf);
         check(); // a lost context reads back black: never save that
         const img = ctx.createImageData(tw, th);

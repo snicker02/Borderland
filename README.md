@@ -1,4 +1,4 @@
-# Borderland v1.6.0
+# Borderland v1.7.0
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -8,7 +8,7 @@ Fractals whose formula changes with **where you are**. Give up to four Mandelbul
 
 ## Using it
 
-The app opens in **Simple**: presets as pictures, *More like this*, *Evolve*, *Surprise me* and *Save*. **Full** shows everything:
+The app opens in **Simple**: presets as pictures, *More like this*, *Evolve*, *Surprise me*, *Photo* and *Save*. **Full** shows everything:
 
 - **Territories & Borders**: how many territories (1–4), how space is divided, and what the border does.
   - *Territory Map*: Seeds (cells around points), Shells (core to crust), Layers, Gyroid marbling, or Rings. The last four can repeat.
@@ -27,6 +27,15 @@ Territory colouring (*Color & Lens → Color Source*) tints each territory. *Mat
 
 Path tracing, lights, materials, animation, MP4 / WebM video, project files and discovery strings come from the shared [Organon](https://github.com/snicker02/Organon) engine.
 
+## Photo
+
+Press **Photo** under the picture. It moves in on part of the fractal, lights it from the side, focuses, sets the exposure and puts a soft backdrop behind it in colors that suit the gradient. The picture clears up while you hold still.
+
+- **Double-click** (double-tap on a phone) what should be sharp. The focus stays on it as you turn.
+- Photo stays on when you pick another preset, Evolve or press Surprise me. Press it again to put your earlier view and look back.
+- **Full → Render Mode → Photo Look** has the settings: light through thin parts and how deep it reaches, fine surface grain, wet sheen, background lights and colors, and film grain. Lens blur is *Color & Lens → Depth Focus*, and brightness is *Exposure*.
+- Photo turns off materials, the ground and Lights 2 and 3. You can turn them back on, but with materials or a ground, light no longer passes through thin parts and the surface grain and sheen are skipped.
+
 ## Lights
 
 Press **Lights** in the top bar. Every light gets a handle in the view:
@@ -44,7 +53,7 @@ ES modules need a local server:
 python3 -m http.server 8000
 ```
 
-`core/` is a copy of Organon with the speed changes marked 1.9.0 to 1.12.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
+`core/` is a copy of Organon with the changes marked 1.9.0 to 1.13.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
 
 ## How it works
 
@@ -75,6 +84,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.7.0** — New **Photo** button: turns any fractal into a close-up photograph, with real lens blur, light glowing through thin parts and soft lights in the background. Press it again to go back to the normal view. Your existing scenes and presets look the same.
 - **1.6.0** — More Mandelbulb3D: 5 new formulas, Amazing Surf among them, and 33 new transforms, such as Kamtor, Möbius and Benesi's polygon and polyhedron shapes. Three new presets show them off. Scenes and links you saved still open the same.
 - **1.5.0** — Place the lights with the mouse: press **Lights** in the top bar, then drag a light over the fractal, or add Light 2 and 3 with a click where you want them. Scenes with extra lights also render and path-trace much faster.
 - **1.4.4** — Path-traced exports are much faster, and a new scene starts tracing in seconds instead of nearly half a minute. Exports now show the time left.

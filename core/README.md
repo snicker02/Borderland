@@ -1,4 +1,4 @@
-# Organon v1.12.0
+# Organon v1.13.0
 
 **Organon** (ὄργανον, Greek for "instrument") is the shared engine behind Brad's 3D fractal explorers: [Kyma](https://github.com/snicker02/Kyma) (Amazing Surf) and [Eidos](https://github.com/snicker02/Eidos) (Kaleidoscopic IFS). It is a progressive WebGL1 raymarcher plus the app shell around it. It has no dependencies and no build step.
 
@@ -130,6 +130,7 @@ Organon uses semantic versioning. A minor version adds to the contract and a maj
 - **1.3.0** (Dec 2026): opt-in shader defines for formulas whose DE is only a loose bound away from the surface (`STRANDED_AS_MISS`, `VOL_BY_LENGTH` / `VOL_LEN_K`, `SHADOW_HARD`; see the formula contract). With none of them defined, the generated shader is unchanged, so Kyma, Eidos and Pyxis render identically.
 - **1.4.0** (Dec 2026): opt-in `NORMAL_PIX` (normals over at least k pixels), for the surface and path-traced modes. With it undefined the shader is unchanged.
 - **1.5.0** (Dec 2026): opt-in `HIT_PIX` (hit the level set k pixels out). With it undefined the shader is unchanged.
+- **1.13.0** (Dec 2026): Photo Look (`photo`, `ph*` params; `engine/photo.js`; `HAS_PHOTO` in `glsl.js`): backdrop with out-of-focus lights, light through thin parts, surface grain, wet sheen, film grain, focus that follows the subject and a light meter. Light through thin parts and the surface need the one-loop tracer (`lean: true`, no ground or materials). Compiled in only while Photo is on.
 - **1.12.0** (Dec 2026): lights can be moved in the view (`ui/lights.js`, param `showLights`): drag a handle, click to place, colours and on/off in a small bar, by mouse, touch or arrow keys. It replaces the light markers, and *Click on View* uses it. `ONE_MAP` now covers Light 2 and 3, in the surface and path-traced modes.
 - **1.11.0** (Dec 2026): `lean` formulas path-trace in one loop with a single `map()` call (`ONE_MAP`, when the ground, materials, extra lights and Deep Zoom are off): on an RTX 4090 a build went from about 19 to 3 s and rendering takes about half the time. Bounced light uses 1.6× steps. Export batches are about 80 ms, and still exports show the time left.
 - **1.10.0** (Dec 2026): opt-in `HIT_REFINE`. A ray that steps past the hit distance searches back to the exact crossing (surface, ground, materials and path-traced modes), so surfaces have no rings or specks from uneven stopping depths. Step Factor counts as 1 at most. `STEP_SCALE` names the formula's own step shortening: rays get more steps to match (up to `MARCH_MAX`), and Step AO counts shortened steps as parts of one, so the picture no longer changes with the step size.
