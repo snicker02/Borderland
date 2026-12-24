@@ -1284,6 +1284,128 @@ vec3 skyLight(vec3 d) {
   return toLin(u_ptSkyColor) * mix(0.12, 1.0, d.y * 0.5 + 0.5) * u_ptSky;
 }
 
+#ifdef ONE_MAP
+// The same tracer as one loop with a single map() call (1.11.0): camera ray, normal, shadow ray and bounces take turns.
+// Direct3D pastes the formula in at every call, so this builds many times faster, and pixels on different bounces
+// don't wait for each other.
+void main() {
+  vec3 ro, rd; vec2 pix, screenUv;
+  primaryRay(ro, rd, pix, screenUv);
+  g_pix = pix; g_cnt = 0.0;
+
+  vec3 bgPrimary = toLin(u_envMode > 0 ? envBackground(rd, screenUv) : u_bgColor);
+  vec3 acc = vec3(0.0), thr = vec3(1.0), lightCol = toLin(u_lightColor) * u_ptSun;
+  float tPrimary = -1.0, eps0 = 0.0003 / u_detail;
+  float metal = u_ptMetal, rough = u_ptRough;
+  int ph = 0, k = 0, b = 0, steps = 0;   // ph: 0 march, 1 normal, 2 shadow ray, 3 next bounce
+  float t = 0.0, m_lo = 0.0, m_hi = -1.0, trap = 0.0, eN = 0.0, st = 0.0, ld = 0.0, ndl = 0.0;
+  vec3 p = vec3(0.0), n = vec3(0.0), kv = vec3(0.0), l = vec3(0.0), albedo = vec3(0.0), fres = vec3(0.0);
+  for (int i = 0; i < 9000; i++) {
+    vec3 q = ro + rd * t;
+    if (ph == 1) {
+      kv = k == 0 ? vec3(1.0, -1.0, -1.0) : k == 1 ? vec3(-1.0, -1.0, 1.0) : k == 2 ? vec3(-1.0, 1.0, -1.0) : vec3(1.0);
+      q = p + kv * eN;
+    } else if (ph == 2) q = p + n * eN * 2.0 + l * st;
+    float tr;
+    float d = map(q, tr), dc = clearance(d);
+    if (ph == 0) {
+      float e = eps0 * (1.0 + t * 0.1);
+#ifdef HIT_PIX
+      e = max(e, t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y)));
+#endif
+      bool hit = false, miss = false;
+#ifdef HIT_REFINE
+      if (dc < e && t - m_lo > 0.25 * e) { m_hi = t; t = 0.5 * (m_lo + t); }
+      else if (dc >= e && m_hi - t > 0.25 * e) { m_lo = t; t = 0.5 * (t + m_hi); }
+      else if (dc < e || m_hi > 0.0) hit = true;
+#else
+      if (dc < e) hit = true;
+#endif
+      else {
+        m_lo = t; t += marchStep(d) * (b > 0 ? 1.6 : 1.0); steps++;   // light that has bounced doesn't need the fine steps
+        if (t > u_maxDist) miss = true;
+#if defined(HAS_BOUND) && !defined(HAS_REP)
+        else if (leftBound(u_objInv * (ro + rd * t - u_objPos) / u_objScale, u_objInv * rd)) miss = true;
+#endif
+        else if (steps >= marchBudget()) { if (u_missAsHit) hit = true; else miss = true; }
+      }
+      if (miss) { acc += thr * (b == 0 ? bgPrimary : skyLight(rd)); break; }
+      if (hit) {
+        if (b == 0) tPrimary = t;
+        p = ro + rd * t; trap = tr; n = vec3(0.0); k = 0; ph = 1;
+        eN = 0.0004 * (1.0 + t * 0.1) / u_detail;
+#ifdef NORMAL_PIX
+        eN = max(eN, t * NORMAL_PIX / (u_lens * min(u_resolution.x, u_resolution.y)));
+#endif
+#ifdef NORMAL_MIN
+        eN = max(eN, NORMAL_MIN);
+#endif
+      }
+    } else if (ph == 1) {
+      n += kv * dc; k++;
+      if (k == 4) {
+        n = normalize(n);
+        albedo = toLin(palette(trap * 0.4 + u_colorShift * 10.0));
+        acc += thr * albedo * u_ptEmit * exp(-trap * 4.0);
+        if (dot(n, rd) > 0.0) n = -n;
+        vec3 F0 = mix(vec3(0.04), albedo, metal);
+        fres = F0 + (1.0 - F0) * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
+        // Next-event estimation: one shadow ray to a random point on the light sphere.
+        vec3 toL = u_lightPos + randomSphere() * u_ptLightSize - p;
+        ld = length(toL); l = toL / ld; ndl = dot(n, l);
+        st = eN * 8.0; steps = 0; ph = ndl > 0.0 ? 2 : 3;
+      }
+    } else {
+      steps++;
+      if (dc < eN) ph = 3;
+      else {
+        st += marchStep(d) * (b > 0 ? 1.6 : 1.0);
+        bool lit = st > ld || steps >= u_maxSteps;
+#if defined(HAS_BOUND) && !defined(HAS_REP)
+        lit = lit || leftBound(u_objInv * (p + l * st - u_objPos) / u_objScale, u_objInv * l);
+#endif
+        if (lit) {
+          float shin = 2.0 / max(rough * rough, 0.002);
+          vec3 diffW = albedo * (1.0 - metal) * (1.0 - fres);
+          vec3 specW = fres * pow(max(dot(reflect(rd, n), l), 0.0), shin) * (shin + 2.0) * 0.125;
+          acc += thr * (diffW + specW) * ndl * lightCol;
+          ph = 3;
+        }
+      }
+    }
+    if (ph == 3) {   // choose the next bounce lobe
+      if (++b > u_ptBounces) break;
+      float pSpec = clamp(dot(fres, vec3(0.3333)) * (1.0 - 0.5 * rough) + 0.5 * metal, 0.05, 0.95);
+      vec3 nd;
+      if (rnd() < pSpec) {
+        nd = normalize(reflect(rd, n) + randomSphere() * rough);
+        if (dot(nd, n) <= 0.0) break;
+        thr *= fres / pSpec;
+      } else {
+        nd = cosineDir(n);
+        thr *= albedo * (1.0 - metal) * (1.0 - fres) / (1.0 - pSpec);
+      }
+      if (b >= 3) {
+        float qr = clamp(max(thr.x, max(thr.y, thr.z)), 0.05, 1.0);
+        if (rnd() > qr) break;
+        thr /= qr;
+      }
+      ro = p + n * eN * 3.0; rd = nd;
+      t = 0.0; m_lo = 0.0; m_hi = -1.0; steps = 0; ph = 0;
+    }
+  }
+
+  vec3 col = acc;
+  if (tPrimary > 0.0) {
+    vec3 fogCol = (u_envMode > 0 && u_envFog) ? bgPrimary : toLin(u_bgColor);
+    col = mix(col, fogCol, 1.0 - exp(-u_fog * tPrimary * 0.1));
+  }
+  col *= u_brightness * vignetteAt(screenUv);
+  float m = max(col.r, max(col.g, col.b));
+  if (m > u_ptClamp) col *= u_ptClamp / m; // firefly clamp
+  gl_FragColor = vec4(accumulate(col), 1.0);
+}
+#else
 void main() {
   vec3 ro, rd; vec2 pix, screenUv;
   primaryRay(ro, rd, pix, screenUv);
@@ -1436,6 +1558,7 @@ void main() {
   gl_FragColor = vec4(accumulate(col), 1.0);
 }
 #endif
+#endif
 
 #if RENDER_MODE == 2
 // ═══ Volumetric glow ═══════════════════════════════════════════════════════
@@ -1521,7 +1644,7 @@ export function fractalFrag(spec = {}, opts = {}) {
     + (o.dz ? '#define DEEP_ZOOM\n' : '')
     + (o.es ? '#define HAS_EXPSM\n' : '')
     + (o.ng ? '#define NO_GROUND\n' : '')
-    + (o.ng && !o.mat && !o.xl && !o.dz && (o.mode | 0) === 0 ? '#define ONE_MAP\n' : '');
+    + (o.ng && !o.mat && !o.xl && !o.dz && (o.mode | 0) < 2 ? '#define ONE_MAP\n' : '');
   return head + PRELUDE + '// ── formula ──\n' + F.glsl.uniforms + '\n' + COMMON + CORE_GLOBALS + F.glsl.source(f) + TAIL;
 }
 

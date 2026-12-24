@@ -6,7 +6,7 @@ import { uniforms, localDE } from './de.js';
 import { PRESETS, PRESET_GROUPS, rebirthCandidate, REBIRTH_TARGET } from './presets.js';
 import { setupUI } from './ui.js';
 
-export const VERSION = '1.4.3';
+export const VERSION = '1.4.4';
 const first = Object.keys(PRESETS)[0];
 
 export default installFormula({

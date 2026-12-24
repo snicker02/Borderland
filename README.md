@@ -1,4 +1,4 @@
-# Borderland v1.4.3
+# Borderland v1.4.4
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -35,7 +35,7 @@ ES modules need a local server:
 python3 -m http.server 8000
 ```
 
-`core/` is a copy of Organon with the speed changes marked 1.9.0 to 1.10.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
+`core/` is a copy of Organon with the speed changes marked 1.9.0 to 1.11.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
 
 ## How it works
 
@@ -66,6 +66,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.4.4** — Path-traced exports are much faster, and a new scene starts tracing in seconds instead of nearly half a minute. Exports now show the time left.
 - **1.4.3** — Fix: surfaces stay solid with strong warps and on the gyroid map, without shredded patches, rings or thin false sheets along the borders. Step Factor now stops at 1, because higher values cut holes, and changing it no longer darkens the picture.
 - **1.4.2** — Fix: blended borders with a bulb no longer turn into rods and slabs with sliced-off ends, and Strata scenes no longer lose surfaces on other territory maps. Presets with a bulb or box next to another formula look smoother and more solid.
 - **1.4.1** — Fix: saving a path-traced image no longer freezes the browser or turns the view dark. Offline video and frame renders get the same fix.

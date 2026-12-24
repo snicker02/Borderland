@@ -28,7 +28,7 @@ import { initKit } from './ui/kitglue.js';
 import { PresetGallery, buildBar } from './ui/simple.js';
 import { proceduralTexture, imageTexture, TEX_KEYS } from './engine/textures.js';
 
-export const ENGINE_VERSION = '1.10.0';
+export const ENGINE_VERSION = '1.11.0';
 export const VERSION = F.version;
 const BRAND = brand();
 const FILE = BRAND.filePrefix;
@@ -890,8 +890,15 @@ new ResizeObserver(() => syncRecInfo()).observe(canvas);
 function renderStill(v, W, H) {
   const label = `Rendering ${W}×${H} · ${Math.min(v.exportSamples, renderer.sampleCap)} spp`;
   showProgress(label);
+  let t0 = 0, p0 = 0;
+  const left = p => {   // time left, once there is enough to go by
+    const now = performance.now(); if (!t0) { t0 = now; p0 = p; }
+    if (p >= 1 || now - t0 < 2000 || p - p0 < 0.01) return '';
+    const s = (now - t0) / (p - p0) * (1 - p) / 1000;
+    return s < 60 ? ` · ${Math.max(5, Math.ceil(s / 5) * 5)} s left` : ` · ${Math.ceil(s / 60)} min left`;
+  };
   return renderImage(renderer, sceneUniforms(v, effectiveScale(v, performance.now())), W, H, v.exportSamples, {
-    onProgress: p => { $('progressLabel').textContent = label; setProgress(p); },
+    onProgress: p => { $('progressLabel').textContent = label + left(p); setProgress(p); },
     onCompile: () => { $('progressLabel').textContent = 'Building the shader…'; },
     isCancelled: () => cancelRequested,
   });
