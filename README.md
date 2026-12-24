@@ -1,10 +1,10 @@
-# Borderland v1.5.0
+# Borderland v1.6.0
 
 **Live:** https://snicker02.github.io/Borderland/
 
 Fractals whose formula changes with **where you are**. Give up to four Mandelbulb3D formulas their own territory of space and explore what grows along the borders between them. A normal hybrid switches formulas from one iteration to the next, so it is the same mix everywhere. Here each point runs the blend that belongs to its place, and the border grows shapes that neither formula makes alone.
 
-95 formulas and 77 transforms from Mandelbulb3D are included. Plain WebGL1 and ES modules: no dependencies, no build step.
+100 formulas and 110 transforms from Mandelbulb3D are included. Plain WebGL1 and ES modules: no dependencies, no build step.
 
 ## Using it
 
@@ -75,6 +75,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.6.0** — More Mandelbulb3D: 5 new formulas, Amazing Surf among them, and 33 new transforms, such as Kamtor, Möbius and Benesi's polygon and polyhedron shapes. Three new presets show them off. Scenes and links you saved still open the same.
 - **1.5.0** — Place the lights with the mouse: press **Lights** in the top bar, then drag a light over the fractal, or add Light 2 and 3 with a click where you want them. Scenes with extra lights also render and path-trace much faster.
 - **1.4.4** — Path-traced exports are much faster, and a new scene starts tracing in seconds instead of nearly half a minute. Exports now show the time left.
 - **1.4.3** — Fix: surfaces stay solid with strong warps and on the gyroid map, without shredded patches, rings or thin false sheets along the borders. Step Factor now stops at 1, because higher values cut holes, and changing it no longer darkens the picture.

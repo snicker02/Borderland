@@ -35,12 +35,15 @@ export const PRESETS = {
   pine: P('Pine and Crystal', 0, [['JITBenesiPineTree'], ['DodecahedronIFS']], { palette: 'Emerald', dist: 6, bWidth: 0.9 }),
   chudo: P('Quarry', 0, [['JIT_EM_N_ChudoBox'], ['Quintic']], { palette: 'Gilded Filigree', dist: 6, bWidth: 1.3 }),
   twins: P('Separate Worlds', 0, [['DodecahedronIFSex'], ['IcosahedronIFS']], { palette: 'Twilight', dist: 7.5, anchor: 1, bWidth: 2, s1X: -1.5, s2X: 1.5 }),
+  shoreline: P('Shoreline', 0, [['Amazing Surf'], ['IcosahedronIFS']], { palette: 'Rust & Teal', dist: 6.2, bWidth: 1.2 }),
+  silk: P('Silk and Stone', 0, [['MengerIFS', {}, {}, ['_kamtor', {}, 0, 1]], ['IcosahedronIFS']], { palette: 'Chrome', dist: 6.4, bWidth: 1.2 }),
   trinity: P('Trinity', 1, [['MengerIFS', {}, at(-1.4, -0.6, 0.6)], ['IQ-bulb', {}, at(1.4, -0.6, 0.6)], ['OctahedronIFS', {}, at(0, 1.6, 0)]], { palette: 'Sunset Strip', dist: 6.5, bWidth: 1 }),
   council: P('Council of Four', 1, [['MengerKoch', {}, at(-1.3, 0, 1)], ['IcosahedronIFS', {}, at(1.3, 0, 1)], ['MsltoeSym4', {}, at(1.2, 0, -1.3)], ['koch_cube', {}, at(-1.2, 0.6, -1.3)]], { palette: 'Rust & Teal', dist: 5.5, rotX: 2.2, rotY: -0.5, bWidth: 0.7, foldColW: 0.4 }),
   delta: P('Delta', 1, [['ABoxMod2', {}, at(-1, 0.8, 0.6)], ['JCube3', {}, at(1.2, 0.8, 0.6)], ['BT2Pine', {}, at(0, -1.2, 0.8)]], { palette: 'Ocean Depths', dist: 6, bWidth: 0.8, warpAmt: 0.5 }),
   strata: P('Strata', 1, [['MengerIFS', {}, at(-1.2, 0, 0.5)], ['DodecahedronIFSex', {}, at(1.2, 0, 0.5)], ['SierpHilbert', {}, at(0, 1.4, 0)]], { palette: 'Ink Wash', dist: 6, mix: 1, bWidth: 1.6 }),
   geode: P('Cracked Geode', 2, [['Beth323'], ['DodecahedronIFSex']], { palette: 'Vaporwave', dist: 5.5, mapType: 1, mapScale: 2.3, bWidth: 0.5, warpAmt: 0.5, warpFreq: 2.6 }),
   layerCake: P('Layer Cake', 2, [['MengerIFS'], ['_AmazingBox'], ['IcosahedronIFS']], { palette: 'Candy', dist: 6.5, mapType: 2, mapScale: 0.9, bWidth: 0.5, warpAmt: 0.25 }),
+  reefCrown: P('Reef Crown', 2, [['Amazing Surf'], ['IQ-bulb']], { palette: 'Spectrum', dist: 6.2, mapType: 2, mapScale: 1.3, bWidth: 0.9 }),
   marbled: P('Marbled Sponge', 2, [['MengerIFS'], ['OctKoch']], { palette: 'Shell Pink', dist: 6, mapType: 3, mapScale: 1.2, bWidth: 0.8, warpAmt: 0 }),
   rings: P('Ringwork', 2, [['JCube3'], ['DodecahedronIFSex']], { palette: 'Chrome', dist: 6.5, mapType: 4, mapScale: 0.45, mapRepeat: true, bWidth: 0.35, warpAmt: 0, rotY: -0.9 }),
   gnarled: P('Gnarled Frontier', 3, [['MengerIFS'], ['IcosahedronIFS']], { palette: 'Lava', dist: 6, bWidth: 1.6, bt: ['_gnarl3D', { 'X step': 0.35, 'Y step': 0.35, 'Z step': 0.35 }, 0.9, 0, 2] }),
@@ -54,8 +57,8 @@ export const PRESETS = {
 // ── Random scenes ───────────────────────────────────────────────────────────
 const rnd = (a, b) => a + Math.random() * (b - a), ri = n => Math.floor(Math.random() * n), pick = a => a[ri(a.length)], chance = p => Math.random() < p;
 // Formulas that hold together at their defaults, so random scenes start from something solid.
-const SOLID = FORMULAS.map((f, i) => i).filter(i => !/^(CantorIFS|Beth651|Quadrat3D|Fuzzy|genIFS|ABoxMod1|ATetraVS2?|Mandalay-KIFS|JIT_EM_N_KalezoBox|Benesi2Pow6|RuckerBrot1|Ruckerbulb|MsltoeFoldQuat|MsltoeSym2|Riemann|KaliDucks|Kalisets1|JIT_EM_Fld_StandartBulb)$/.test(FORMULAS[i].id));
-const GENTLE = ['_gnarl3D', '_gnarl2D', '_dynamic', '_hopalong', '_hopalm1', '_YplusSinZ2', '_skew', '_FoldingOct', '_FoldingIcosa', '_FoldingTetra3d', '_PolyFolding', '_Fold45single', '_RotatedAbs', '_Rotate', '_RotateXYonIts', '_boxtiling', '_hyc3Dinv', '_BenesiT1', '_cosmartin', '_helispiral', '_FlipXY', '_FlipYZ'].map(id => T_INDEX[id]).filter(Boolean);
+const SOLID = FORMULAS.map((f, i) => i).filter(i => !/^(CantorIFS|Beth651|Quadrat3D|Fuzzy|genIFS|ABoxMod1|ATetraVS2?|Mandalay-KIFS|JIT_EM_N_KalezoBox|Benesi2Pow6|RuckerBrot1|Ruckerbulb|MsltoeFoldQuat|MsltoeSym2|Riemann|KaliDucks|Kalisets1|JIT_EM_Fld_StandartBulb|Amazing Surf|ASurfMod1)$/.test(FORMULAS[i].id));
+const GENTLE = ['_gnarl3D', '_gnarl2D', '_dynamic', '_hopalong', '_hopalm1', '_YplusSinZ2', '_skew', '_FoldingOct', '_FoldingIcosa', '_FoldingTetra3d', '_PolyFolding', '_Fold45single', '_RotatedAbs', '_Rotate', '_RotateXYonIts', '_boxtiling', '_hyc3Dinv', '_BenesiT1', '_cosmartin', '_helispiral', '_FlipXY', '_FlipYZ', '_BPolygonToCircle', '_BPolyhedronToSphere', '_BPolygonFromCircle', '_BenesiSpheric', '_YplusSinZ', '_RotateXYonItsP', '_SinhY', 'PolyFoldExIFS'].map(id => T_INDEX[id]).filter(Boolean);
 const jitter = (rec, pre, n, amt) => Object.fromEntries(Array.from({ length: n }, (_, i) => [pre + i, rec && rec.params[i] && !rec.params[i].int && chance(0.45) ? rnd(-amt, amt) : 0]));
 
 function randomTerritory(k) {

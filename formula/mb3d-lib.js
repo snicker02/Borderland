@@ -343,6 +343,57 @@ export const LIB = [
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "ASurfMod1", by: "", kind: 'formula', analytic: true, usesC: true, pow: 2, nf: 8, nm: 1,
+  params: [{"label":"Scale","min":-4,"max":4,"def":2},{"label":"Min R","min":-2,"max":2,"def":0},{"label":"Fold","min":-4,"max":4,"def":2},{"label":"Scale vary","min":-2,"max":2,"def":0},{"label":"FoldXMod","min":-2,"max":2,"def":0},{"label":"FoldYMod","min":-2,"max":2,"def":0},{"label":"1/Radius","min":-2,"max":2,"def":1},{"label":"Rotation1 X","min":-180,"max":180,"def":0},{"label":"Rotation1 Y","min":-180,"max":180,"def":0},{"label":"Rotation1 Z","min":-180,"max":180,"def":0}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = $F1$ - abs(abs(y + $F4$) - $F1$) - abs($F4$);
+	float t2 = $F1$ - abs(abs(x + $F3$) - $F1$) - abs($F3$);
+	float t3 = (z * z + t1 * t1 + t2 * t2) * $F5$;
+	bool t4 = it.bFirstIt <= 0;
+	float t5 = t4 ? $F0$ : it.VaryScale;
+	float t6 = t5 + (abs(t5) - 1.0) * $F2$;
+	float t7 = $F7$ <= t3 ? (t3 <= 1.0 ? t6 / t3 : t6) : $F6$;
+	float t8 = z * t7;
+	float t9 = t1 * t7;
+	float t10 = t2 * t7;
+	x = t8 * $M0$[2][0] + t9 * $M0$[2][1] + t10 * $M0$[2][2] + it.J2;
+	y = t8 * $M0$[1][0] + t9 * $M0$[1][1] + t10 * $M0$[1][2] + it.J1;
+	z = t8 * $M0$[0][0] + t9 * $M0$[0][1] + t10 * $M0$[0][2] + it.J3;
+	w = w * t7;
+	it.VaryScale = t6;
+	it.bFirstIt = !t4 ? it.bFirstIt : it.bFirstIt + 1;
+}
+`,
+  make: (P) => {
+  const [Scale, Min_R, Fold, Scale_vary, FoldXMod, FoldYMod, p1_Radius, Rotation1_X, Rotation1_Y, Rotation1_Z] = P;
+  let mb3d_asurfmod1_p_Scale_div_sqr_Min_R;
+  let mb3d_asurfmod1_p_sqr_Min_R;
+  let mb3d_asurfmod1_m0;
+  mb3d_asurfmod1_p_Scale_div_sqr_Min_R = Scale / m3_sqr(max(1e-18, Min_R));
+  mb3d_asurfmod1_p_sqr_Min_R = m3_sqr(max(1e-18, Min_R));
+  mb3d_asurfmod1_m0 = m3_rot3(Rotation1_X, Rotation1_Y, Rotation1_Z);
+  return {
+    f: [Scale, Fold, Scale_vary, FoldXMod, FoldYMod, p1_Radius, mb3d_asurfmod1_p_Scale_div_sqr_Min_R, mb3d_asurfmod1_p_sqr_Min_R], m: [mb3d_asurfmod1_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = Fold - abs(abs(y + FoldYMod) - Fold) - abs(FoldYMod);
+	let t2 = Fold - abs(abs(x + FoldXMod) - Fold) - abs(FoldXMod);
+	let t3 = (z * z + t1 * t1 + t2 * t2) * p1_Radius;
+	let t4 = it.bFirstIt <= 0;
+	let t5 = t4 ? Scale : it.VaryScale;
+	let t6 = t5 + (abs(t5) - 1.0) * Scale_vary;
+	let t7 = mb3d_asurfmod1_p_sqr_Min_R <= t3 ? (t3 <= 1.0 ? t6 / t3 : t6) : mb3d_asurfmod1_p_Scale_div_sqr_Min_R;
+	let t8 = z * t7;
+	let t9 = t1 * t7;
+	let t10 = t2 * t7;
+	x = t8 * mb3d_asurfmod1_m0[2][0] + t9 * mb3d_asurfmod1_m0[2][1] + t10 * mb3d_asurfmod1_m0[2][2] + it.J2;
+	y = t8 * mb3d_asurfmod1_m0[1][0] + t9 * mb3d_asurfmod1_m0[1][1] + t10 * mb3d_asurfmod1_m0[1][2] + it.J1;
+	z = t8 * mb3d_asurfmod1_m0[0][0] + t9 * mb3d_asurfmod1_m0[0][1] + t10 * mb3d_asurfmod1_m0[0][2] + it.J3;
+	w = w * t7;
+	it.VaryScale = t6;
+	it.bFirstIt = !t4 ? it.bFirstIt : it.bFirstIt + 1;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "ATetraVS", by: "", kind: 'formula', analytic: true, usesC: true, pow: 2, nf: 7, nm: 1,
   params: [{"label":"Scale","min":-3.4641016151377544,"max":3.4641016151377544,"def":1.7320508075688772},{"label":"Min R","min":-2,"max":2,"def":0.6666666666666666},{"label":"Fold","min":-2,"max":2,"def":0.8660254037844386},{"label":"Scale vary","min":-2,"max":2,"def":0},{"label":"Fold rotation X","min":-180,"max":180,"def":45},{"label":"Fold rotation Y","min":-180,"max":180,"def":45},{"label":"Fold rotation Z","min":-180,"max":180,"def":45},{"label":"Modes (0 to 3)","min":0,"max":10,"def":0,"int":true},{"label":"Tglad folding","min":0,"max":10,"def":0,"int":true}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -826,6 +877,59 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	x = t10 * cos(t11) + it.J1;
 	y = t10 * sin(t11) + it.J2;
 	z = (t5 * (t6 ? t9 : t8) + it.J3) * ZMul;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "Amazing Surf", by: "Formula proposed by Kali by a private message. I added some features btw", kind: 'formula', analytic: true, usesC: true, pow: 2, nf: 6, nm: 1,
+  params: [{"label":"Scale","min":-3,"max":3,"def":1.5},{"label":"Min R","min":-2,"max":2,"def":0.5},{"label":"Fold","min":-2,"max":2,"def":1},{"label":"Rotation1 X","min":-180,"max":180,"def":5},{"label":"Rotation1 Y","min":-180,"max":180,"def":5},{"label":"Rotation1 Z","min":-180,"max":180,"def":5},{"label":"Scale vary","min":-2,"max":2,"def":0},{"label":"Sphere or Cylinder","min":0,"max":10,"def":1,"int":true}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = abs(x + $F1$) - (abs(x - $F1$) + x);
+	float t2 = abs(y + $F1$) - (abs(y - $F1$) + y);
+	float t3 = t2 * t2 + t1 * t1;
+	float t4 = int(floor($F3$ + 0.5)) == 0 ? t3 + z * z : t3;
+	bool t5 = it.bFirstIt <= 0;
+	float t6 = t5 ? $F0$ : it.VaryScale;
+	float t7 = t6 + (abs(t6) - 1.0) * $F2$;
+	float t8 = $F5$ <= t4 ? (t4 <= 1.0 ? t7 / t4 : t7) : $F4$;
+	float t9 = t1 * t8 + it.J1;
+	float t10 = t2 * t8 + it.J2;
+	float t11 = z * t8 + it.J3;
+	x = t9 * $M0$[0][0] + t10 * $M0$[0][1] + t11 * $M0$[0][2];
+	y = t9 * $M0$[1][0] + t10 * $M0$[1][1] + t11 * $M0$[1][2];
+	z = t9 * $M0$[2][0] + t10 * $M0$[2][1] + t11 * $M0$[2][2];
+	w = w * t8;
+	it.VaryScale = t7;
+	it.bFirstIt = !t5 ? it.bFirstIt : it.bFirstIt + 1;
+}
+`,
+  make: (P) => {
+  const [Scale, Min_R, Fold, Rotation1_X, Rotation1_Y, Rotation1_Z, Scale_vary, Sphere_or_Cylinder] = P;
+  let mb3d_amazing_surf_p_Scale_div_sqr_Min_R;
+  let mb3d_amazing_surf_p_sqr_Min_R;
+  let mb3d_amazing_surf_m0;
+  mb3d_amazing_surf_p_Scale_div_sqr_Min_R = Scale / m3_sqr(max(1e-18, Min_R));
+  mb3d_amazing_surf_p_sqr_Min_R = m3_sqr(max(1e-18, Min_R));
+  mb3d_amazing_surf_m0 = m3_rot3(Rotation1_X, Rotation1_Y, Rotation1_Z);
+  return {
+    f: [Scale, Fold, Scale_vary, Sphere_or_Cylinder, mb3d_amazing_surf_p_Scale_div_sqr_Min_R, mb3d_amazing_surf_p_sqr_Min_R], m: [mb3d_amazing_surf_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = abs(x + Fold) - (abs(x - Fold) + x);
+	let t2 = abs(y + Fold) - (abs(y - Fold) + y);
+	let t3 = t2 * t2 + t1 * t1;
+	let t4 = Sphere_or_Cylinder == 0 ? t3 + z * z : t3;
+	let t5 = it.bFirstIt <= 0;
+	let t6 = t5 ? Scale : it.VaryScale;
+	let t7 = t6 + (abs(t6) - 1.0) * Scale_vary;
+	let t8 = mb3d_amazing_surf_p_sqr_Min_R <= t4 ? (t4 <= 1.0 ? t7 / t4 : t7) : mb3d_amazing_surf_p_Scale_div_sqr_Min_R;
+	let t9 = t1 * t8 + it.J1;
+	let t10 = t2 * t8 + it.J2;
+	let t11 = z * t8 + it.J3;
+	x = t9 * mb3d_amazing_surf_m0[0][0] + t10 * mb3d_amazing_surf_m0[0][1] + t11 * mb3d_amazing_surf_m0[0][2];
+	y = t9 * mb3d_amazing_surf_m0[1][0] + t10 * mb3d_amazing_surf_m0[1][1] + t11 * mb3d_amazing_surf_m0[1][2];
+	z = t9 * mb3d_amazing_surf_m0[2][0] + t10 * mb3d_amazing_surf_m0[2][1] + t11 * mb3d_amazing_surf_m0[2][2];
+	w = w * t8;
+	it.VaryScale = t7;
+	it.bFirstIt = !t5 ? it.bFirstIt : it.bFirstIt + 1;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -1435,6 +1539,73 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "BulboxP-2", by: "", kind: 'formula', analytic: false, usesC: true, pow: 2, nf: 10, nm: 0,
+  params: [{"label":"Scale","min":-4,"max":4,"def":2},{"label":"Fold","min":-2,"max":2,"def":1},{"label":"Inner R","min":-2,"max":2,"def":0.6},{"label":"Inner Scale","min":-2,"max":2,"def":-0.5},{"label":"Unsharpening","min":-2,"max":2,"def":0},{"label":"Inv-xCen","min":-2,"max":2,"def":0},{"label":"Inv-yCen","min":-2,"max":2,"def":0},{"label":"Inv-zCen","min":-2,"max":2,"def":0},{"label":"Inner Z Mul","min":-2,"max":2,"def":1},{"label":"Disable box","min":0,"max":10,"def":0,"int":true}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	bool t1 = int(floor($F9$ + 0.5)) == 0;
+	float t2 = abs(x + $F1$) + (-abs(x - $F1$) - x);
+	float t3 = abs(y + $F1$) + (-abs(y - $F1$) - y);
+	float t4 = abs(z + $F1$) + (-abs(z - $F1$) - z);
+	float t5 = t2 * t2 + (t3 * t3 + t4 * t4);
+	float t6 = sqrt(t5);
+	bool t7 = t6 >= 1.0;
+	bool t8 = (!t1 || !t7) && !(t6 <= $F2$);
+	float t9 = t2 * $F0$ - $F5$;
+	float t10 = t9 * t9;
+	float t11 = t3 * $F0$ - $F6$;
+	float t12 = t11 * t11;
+	float t13 = t4 * $F0$ - $F7$;
+	float t14 = sqrt(t12 + t10 + abs($F4$));
+	float t15 = t13 / t14;
+	float t16 = 1.0 - t15 * t15;
+	float t17 = $F3$ / (t5 * t5);
+	float t18 = (t10 - t12) * t16 * t17;
+	float t19 = (t6 - $F2$) / (1.0 - $F2$);
+	float t20 = 1.0 - t19;
+	bool t21 = t1 && t7;
+	float t22 = -(t9 * t11) * t16 * t17;
+	float t23 = -(t13 + t13);
+	float t24 = t8 ? t23 * $F8$ * t14 * t17 * t20 + t13 * t19 + it.J3 : t21 ? t13 + it.J3 : t23 * t14 * t17 * $F8$ + it.J3;
+	x = (t8 ? t18 * t20 + t9 * t19 + it.J1 : t21 ? t9 + it.J1 : t18 + it.J1) + $F5$;
+	y = (t8 ? t22 * t20 + t11 * t19 + it.J2 : t21 ? t11 + it.J2 : t22 + it.J2) + $F6$;
+	z = t24 + $F7$;
+}
+`,
+  make: (P) => {
+  const [Scale, Fold, Inner_R, Inner_Scale, Unsharpening, Inv_xCen, Inv_yCen, Inv_zCen, Inner_Z_Mul, Disable_box] = P;
+  return {
+    f: [Scale, Fold, Inner_R, Inner_Scale, Unsharpening, Inv_xCen, Inv_yCen, Inv_zCen, Inner_Z_Mul, Disable_box], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = Disable_box == 0;
+	let t2 = abs(x + Fold) + (-abs(x - Fold) - x);
+	let t3 = abs(y + Fold) + (-abs(y - Fold) - y);
+	let t4 = abs(z + Fold) + (-abs(z - Fold) - z);
+	let t5 = t2 * t2 + (t3 * t3 + t4 * t4);
+	let t6 = sqrt(t5);
+	let t7 = t6 >= 1.0;
+	let t8 = (!t1 || !t7) && !(t6 <= Inner_R);
+	let t9 = t2 * Scale - Inv_xCen;
+	let t10 = t9 * t9;
+	let t11 = t3 * Scale - Inv_yCen;
+	let t12 = t11 * t11;
+	let t13 = t4 * Scale - Inv_zCen;
+	let t14 = sqrt(t12 + t10 + abs(Unsharpening));
+	let t15 = t13 / t14;
+	let t16 = 1.0 - t15 * t15;
+	let t17 = Inner_Scale / (t5 * t5);
+	let t18 = (t10 - t12) * t16 * t17;
+	let t19 = (t6 - Inner_R) / (1.0 - Inner_R);
+	let t20 = 1.0 - t19;
+	let t21 = t1 && t7;
+	let t22 = -(t9 * t11) * t16 * t17;
+	let t23 = -(t13 + t13);
+	let t24 = t8 ? t23 * Inner_Z_Mul * t14 * t17 * t20 + t13 * t19 + it.J3 : t21 ? t13 + it.J3 : t23 * t14 * t17 * Inner_Z_Mul + it.J3;
+	x = (t8 ? t18 * t20 + t9 * t19 + it.J1 : t21 ? t9 + it.J1 : t18 + it.J1) + Inv_xCen;
+	y = (t8 ? t22 * t20 + t11 * t19 + it.J2 : t21 ? t11 + it.J2 : t22 + it.J2) + Inv_yCen;
+	z = t24 + Inv_zCen;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "CantorIFS", by: "", kind: 'formula', analytic: true, usesC: false, pow: 0, nf: 4, nm: 2,
   params: [{"label":"Scale","min":-6,"max":6,"def":3},{"label":"CScale X","min":-2,"max":2,"def":1},{"label":"CScale Y","min":-2,"max":2,"def":1},{"label":"CScale Z","min":-2,"max":2,"def":1},{"label":"Rotation1 X","min":-180,"max":180,"def":0},{"label":"Rotation1 Y","min":-180,"max":180,"def":0},{"label":"Rotation1 Z","min":-180,"max":180,"def":0},{"label":"Rotation2 X","min":-180,"max":180,"def":0},{"label":"Rotation2 Y","min":-180,"max":180,"def":0},{"label":"Rotation2 Z","min":-180,"max":180,"def":0}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -2015,6 +2186,55 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "IQ-bulb old", by: "Implemented by Luca G.N. 2011", kind: 'formula', analytic: false, usesC: true, pow: 2, nf: 5, nm: 0,
+  params: [{"label":"Power","min":-16,"max":16,"def":8},{"label":"z-AnglePow","min":-16,"max":16,"def":8},{"label":"z-Mul","min":-2,"max":2,"def":1},{"label":"Mode","min":0,"max":10,"def":0,"int":true},{"label":"Atan2Mode","min":0,"max":10,"def":0,"int":true}],
+  glsl: `const float $_mb3d_iq_bulb_old_PI = 3.141592653589793;
+void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float xx = x * x;
+	float zz = z * z;
+	float r = sqrt(xx + (y * y + zz));
+	float t1 = log2(r);
+	float t2 = $F0$ * t1;
+	float t3 = ((exp2(m3_mod_trunc(t2, 1.0)) - 1.0) + 1.0) * exp2(trunc(t2));
+	float t4 = atan(sqrt(xx + zz), r + y);
+	float t5 = (t4 + t4) * $F1$;
+	float t6 = sin(t5);
+	bool t7 = int(floor($F4$ + 0.5)) == 0;
+	bool t8 = x < 0.0;
+	float t9 = atan(z, x);
+	float t10 = (!t7 || !t8 ? t9 : t7 && t8 && z < 0.0 ? t9 + $_mb3d_iq_bulb_old_PI : t9 - $_mb3d_iq_bulb_old_PI) * $F1$;
+	float t11 = $F1$ * t1;
+	x = t3 * t6 * sin(t10) + it.J1;
+	y = t3 * cos(t5) + it.J2;
+	z = (int(floor($F3$ + 0.5)) == 0 ? t3 : ((exp2(m3_mod_trunc(t11, 1.0)) - 1.0) + 1.0) * exp2(trunc(t11))) * cos(t10) * t6 * $F2$ + it.J3;
+}
+`,
+  make: (P) => {
+  const [Power, z_AnglePow, z_Mul, Mode, Atan2Mode] = P;
+  const mb3d_iq_bulb_old_PI = 3.141592653589793;
+  return {
+    f: [Power, z_AnglePow, z_Mul, Mode, Atan2Mode], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let xx = x * x;
+	let zz = z * z;
+	let r = sqrt(xx + (y * y + zz));
+	let t1 = log2(r);
+	let t2 = Power * t1;
+	let t3 = ((exp2(m3_mod_trunc(t2, 1.0)) - 1.0) + 1.0) * exp2(trunc(t2));
+	let t4 = atan(sqrt(xx + zz), r + y);
+	let t5 = (t4 + t4) * z_AnglePow;
+	let t6 = sin(t5);
+	let t7 = Atan2Mode == 0;
+	let t8 = x < 0.0;
+	let t9 = atan(z, x);
+	let t10 = (!t7 || !t8 ? t9 : t7 && t8 && z < 0.0 ? t9 + mb3d_iq_bulb_old_PI : t9 - mb3d_iq_bulb_old_PI) * z_AnglePow;
+	let t11 = z_AnglePow * t1;
+	x = t3 * t6 * sin(t10) + it.J1;
+	y = t3 * cos(t5) + it.J2;
+	z = (Mode == 0 ? t3 : ((exp2(m3_mod_trunc(t11, 1.0)) - 1.0) + 1.0) * exp2(trunc(t11))) * cos(t10) * t6 * z_Mul + it.J3;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "IQ-bulb", by: "This formula was proposed by Inigo Quilez in 2009 as a \"correction\" of Mandelbulb formula.", kind: 'formula', analytic: false, usesC: true, pow: 2, nf: 3, nm: 0,
   params: [{"label":"Power","min":-16,"max":16,"def":8},{"label":"z-AnglePow","min":-16,"max":16,"def":8},{"label":"z-Mul","min":-2,"max":2,"def":1}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -2076,6 +2296,37 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	x = sin(t2) * t4 + it.J1;
 	y = t5 * sin(t6) * t4 + it.J2;
 	z = t5 * cos(t6) * z_Mul * t4 + it.J3;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "IQ_NormBulb_NoYZ", by: "This formula was proposed by Inigo Quilez in 2009 as a \"correction\" of Mandelbulb formula.", kind: 'formula', analytic: false, usesC: true, pow: 2, nf: 3, nm: 0,
+  params: [{"label":"Power","min":-16,"max":16,"def":8},{"label":"z-AnglePow","min":-16,"max":16,"def":8},{"label":"z-Mul","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = y * y + z * z;
+	float t2 = atan(sqrt(t1), x) * $F0$;
+	float t3 = $F0$ * log2(sqrt(x * x + t1));
+	float t4 = ((exp2(m3_mod_trunc(t3, 1.0)) - 1.0) + 1.0) * exp2(trunc(t3));
+	float t5 = cos(t2);
+	float t6 = atan(y, z) * $F1$;
+	x = sin(t2) * t4 + it.J1;
+	y = t5 * sin(t6) * t4;
+	z = t5 * cos(t6) * $F2$ * t4;
+}
+`,
+  make: (P) => {
+  const [Power, z_AnglePow, z_Mul] = P;
+  return {
+    f: [Power, z_AnglePow, z_Mul], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = y * y + z * z;
+	let t2 = atan(sqrt(t1), x) * Power;
+	let t3 = Power * log2(sqrt(x * x + t1));
+	let t4 = ((exp2(m3_mod_trunc(t3, 1.0)) - 1.0) + 1.0) * exp2(trunc(t3));
+	let t5 = cos(t2);
+	let t6 = atan(y, z) * z_AnglePow;
+	x = sin(t2) * t4 + it.J1;
+	y = t5 * sin(t6) * t4;
+	z = t5 * cos(t6) * z_Mul * t4;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -5399,6 +5650,53 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "PolyFoldExIFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 7, nm: 1,
+  params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":0},{"label":"Rotation Y","min":-180,"max":180,"def":0},{"label":"Rotation Z","min":-180,"max":180,"def":0},{"label":"PolyFold Order","min":0,"max":10,"def":4,"int":true},{"label":"Atan2 fixer","min":-6.283185307179586,"max":6.283185307179586,"def":3.141592653589793},{"label":"PolyFoldZ Order","min":0,"max":10,"def":4,"int":true},{"label":"Atan2Z fixer","min":-6.283185307179586,"max":6.283185307179586,"def":3.141592653589793}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = x + $F0$;
+	float t2 = y + $F1$;
+	float t3 = z + $F2$;
+	float t4 = t1 * $M0$[0][0] + t2 * $M0$[0][1] + t3 * $M0$[0][2];
+	float t5 = t1 * $M0$[1][0] + t2 * $M0$[1][1] + t3 * $M0$[1][2];
+	float t6 = 6.283185307 * (roundEven(0.159154943 * ($F4$ - atan(t5, t4)) * float(int(floor($F3$ + 0.5)))) / float(int(floor($F3$ + 0.5))));
+	float t7 = cos(t6);
+	float t8 = sin(t6);
+	float t9 = t4 * t7 - t5 * t8;
+	float t10 = t1 * $M0$[2][0] + t2 * $M0$[2][1] + t3 * $M0$[2][2];
+	float t11 = 6.283185307 * (roundEven(0.159154943 * ($F6$ - atan(t10, t9)) * float(int(floor($F5$ + 0.5)))) / float(int(floor($F5$ + 0.5))));
+	float t12 = cos(t11);
+	float t13 = sin(t11);
+	x = t9 * t12 - t10 * t13;
+	y = t5 * t7 + t4 * t8;
+	z = t10 * t12 + t9 * t13;
+}
+`,
+  make: (P) => {
+  const [Add_X, Add_Y, Add_Z, Rotation_X, Rotation_Y, Rotation_Z, PolyFold_Order, Atan2_fixer, PolyFoldZ_Order, Atan2Z_fixer] = P;
+  let mb3d_polyfoldexifs_m0;
+  mb3d_polyfoldexifs_m0 = m3_rot3(Rotation_X, Rotation_Y, Rotation_Z);
+  return {
+    f: [Add_X, Add_Y, Add_Z, PolyFold_Order, Atan2_fixer, PolyFoldZ_Order, Atan2Z_fixer], m: [mb3d_polyfoldexifs_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = x + Add_X;
+	let t2 = y + Add_Y;
+	let t3 = z + Add_Z;
+	let t4 = t1 * mb3d_polyfoldexifs_m0[0][0] + t2 * mb3d_polyfoldexifs_m0[0][1] + t3 * mb3d_polyfoldexifs_m0[0][2];
+	let t5 = t1 * mb3d_polyfoldexifs_m0[1][0] + t2 * mb3d_polyfoldexifs_m0[1][1] + t3 * mb3d_polyfoldexifs_m0[1][2];
+	let t6 = 6.283185307 * (roundEven(0.159154943 * (Atan2_fixer - atan(t5, t4)) * float(PolyFold_Order)) / float(PolyFold_Order));
+	let t7 = cos(t6);
+	let t8 = sin(t6);
+	let t9 = t4 * t7 - t5 * t8;
+	let t10 = t1 * mb3d_polyfoldexifs_m0[2][0] + t2 * mb3d_polyfoldexifs_m0[2][1] + t3 * mb3d_polyfoldexifs_m0[2][2];
+	let t11 = 6.283185307 * (roundEven(0.159154943 * (Atan2Z_fixer - atan(t10, t9)) * float(PolyFoldZ_Order)) / float(PolyFoldZ_Order));
+	let t12 = cos(t11);
+	let t13 = sin(t11);
+	x = t9 * t12 - t10 * t13;
+	y = t5 * t7 + t4 * t8;
+	z = t10 * t12 + t9 * t13;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "PolyFoldIFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 5, nm: 1,
   params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":0},{"label":"Rotation Y","min":-180,"max":180,"def":0},{"label":"Rotation Z","min":-180,"max":180,"def":0},{"label":"PolyFold Order","min":0,"max":10,"def":5,"int":true},{"label":"Atan2 fixer","min":-6.283185307179586,"max":6.283185307179586,"def":3.141592653589793}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -5481,6 +5779,170 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_BPolygonFromCircle", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 1, nm: 0,
+  params: [{"label":"Sides","min":-8,"max":8,"def":4}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 3.1415926535898 / $F0$;
+	float st0 = abs(atan(z, y));
+	for (int lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	float t2 = cos(st0);
+	y = t2 * y;
+	z = t2 * z;
+}
+`,
+  make: (P) => {
+  const [Sides] = P;
+  return {
+    f: [Sides], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 3.1415926535898 / Sides;
+	let st0 = abs(atan(z, y));
+	for (let lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	let t2 = cos(st0);
+	y = t2 * y;
+	z = t2 * z;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_BPolygonToCircle", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 1, nm: 0,
+  params: [{"label":"Sides","min":-8,"max":8,"def":4}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 3.1415926535898 / $F0$;
+	float st0 = abs(atan(z, y));
+	for (int lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	float t2 = 1.0 / cos(st0);
+	y = t2 * y;
+	z = t2 * z;
+}
+`,
+  make: (P) => {
+  const [Sides] = P;
+  return {
+    f: [Sides], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 3.1415926535898 / Sides;
+	let st0 = abs(atan(z, y));
+	for (let lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	let t2 = 1.0 / cos(st0);
+	y = t2 * y;
+	z = t2 * z;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_BPolyhedronFromSphere", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 2, nm: 0,
+  params: [{"label":"Sides","min":-8,"max":8,"def":4},{"label":"Sides2","min":-8,"max":8,"def":4}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 3.1415926535898 / $F0$;
+	float st0 = abs(atan(z, y));
+	for (int lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	float t2 = cos(st0);
+	float t3 = t2 * y;
+	float t4 = t2 * z;
+	float t5 = 3.1415926535898 / $F1$;
+	float st0_2 = abs(atan(sqrt(t3 * t3 + t4 * t4), x));
+	for (int lp1 = 0; lp1 < 64; lp1++) {
+		if (!(t5 < st0_2)) break;
+		st0_2 = st0_2 - (t5 + t5);
+	}
+	float t6 = cos(st0_2);
+	x = t6 * x;
+	y = t6 * t3;
+	z = t6 * t4;
+}
+`,
+  make: (P) => {
+  const [Sides, Sides2] = P;
+  return {
+    f: [Sides, Sides2], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 3.1415926535898 / Sides;
+	let st0 = abs(atan(z, y));
+	for (let lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	let t2 = cos(st0);
+	let t3 = t2 * y;
+	let t4 = t2 * z;
+	let t5 = 3.1415926535898 / Sides2;
+	let st0_2 = abs(atan(sqrt(t3 * t3 + t4 * t4), x));
+	for (let lp1 = 0; lp1 < 64; lp1++) {
+		if (!(t5 < st0_2)) break;
+		st0_2 = st0_2 - (t5 + t5);
+	}
+	let t6 = cos(st0_2);
+	x = t6 * x;
+	y = t6 * t3;
+	z = t6 * t4;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_BPolyhedronToSphere", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 2, nm: 0,
+  params: [{"label":"Sides","min":-8,"max":8,"def":4},{"label":"Sides2","min":-8,"max":8,"def":4}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 3.1415926535898 / $F1$;
+	float st0 = abs(atan(sqrt(z * z + y * y), x));
+	for (int lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	float t2 = 1.0 / cos(st0);
+	float t3 = t2 * z;
+	float t4 = t2 * y;
+	float t5 = 3.1415926535898 / $F0$;
+	float st0_2 = abs(atan(t3, t4));
+	for (int lp1 = 0; lp1 < 64; lp1++) {
+		if (!(t5 < st0_2)) break;
+		st0_2 = st0_2 - (t5 + t5);
+	}
+	float t6 = 1.0 / cos(st0_2);
+	x = t2 * x;
+	y = t6 * t4;
+	z = t6 * t3;
+}
+`,
+  make: (P) => {
+  const [Sides, Sides2] = P;
+  return {
+    f: [Sides, Sides2], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 3.1415926535898 / Sides2;
+	let st0 = abs(atan(sqrt(z * z + y * y), x));
+	for (let lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	let t2 = 1.0 / cos(st0);
+	let t3 = t2 * z;
+	let t4 = t2 * y;
+	let t5 = 3.1415926535898 / Sides;
+	let st0_2 = abs(atan(t3, t4));
+	for (let lp1 = 0; lp1 < 64; lp1++) {
+		if (!(t5 < st0_2)) break;
+		st0_2 = st0_2 - (t5 + t5);
+	}
+	let t6 = 1.0 / cos(st0_2);
+	x = t2 * x;
+	y = t6 * t4;
+	z = t6 * t3;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_BRotateFromMag", by: "", kind: 'transform', analytic: false, usesC: false, pow: 2, nf: 0, nm: 0,
   params: [],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -5526,6 +5988,61 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	x = t1 - t2;
 	y = t1 + t2;
 	z = 0.5773502691896258 * x0 + 0.816496580927726 * z;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_BStellahedron_F_Sphere", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
+  params: [{"label":"Sides","min":-8,"max":8,"def":4},{"label":"Sides2","min":-8,"max":8,"def":4},{"label":"StellAngle","min":-2,"max":2,"def":0},{"label":"StellAngle2","min":-2,"max":2,"def":0}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 3.1415926535898 / $F0$;
+	float st0 = abs(atan(z, y));
+	for (int lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	float t2 = 0.5 * t1;
+	float t3 = cos(abs(st0) - $F2$) * (cos(t2) / cos(t2 - $F2$));
+	float t4 = t3 * y;
+	float t5 = t3 * z;
+	float t6 = 3.1415926535898 / $F1$;
+	float st0_2 = abs(atan(sqrt(t4 * t4 + t5 * t5), x));
+	for (int lp1 = 0; lp1 < 64; lp1++) {
+		if (!(t6 < st0_2)) break;
+		st0_2 = st0_2 - (t6 + t6);
+	}
+	float t7 = 0.5 * t6;
+	float t8 = cos(abs(st0_2) - $F3$) * (cos(t7) / cos(t7 - $F3$));
+	x = t8 * x;
+	y = t8 * t4;
+	z = t8 * t5;
+}
+`,
+  make: (P) => {
+  const [Sides, Sides2, StellAngle, StellAngle2] = P;
+  return {
+    f: [Sides, Sides2, StellAngle, StellAngle2], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 3.1415926535898 / Sides;
+	let st0 = abs(atan(z, y));
+	for (let lp0 = 0; lp0 < 64; lp0++) {
+		if (!(t1 < st0)) break;
+		st0 = st0 - (t1 + t1);
+	}
+	let t2 = 0.5 * t1;
+	let t3 = cos(abs(st0) - StellAngle) * (cos(t2) / cos(t2 - StellAngle));
+	let t4 = t3 * y;
+	let t5 = t3 * z;
+	let t6 = 3.1415926535898 / Sides2;
+	let st0_2 = abs(atan(sqrt(t4 * t4 + t5 * t5), x));
+	for (let lp1 = 0; lp1 < 64; lp1++) {
+		if (!(t6 < st0_2)) break;
+		st0_2 = st0_2 - (t6 + t6);
+	}
+	let t7 = 0.5 * t6;
+	let t8 = cos(abs(st0_2) - StellAngle2) * (cos(t7) / cos(t7 - StellAngle2));
+	x = t8 * x;
+	y = t8 * t4;
+	z = t8 * t5;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -5624,6 +6141,37 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	x = 0.816496580927726 * t17 + 0.5773502691896258 * t18;
 	y = t11 - t16;
 	z = 0.816496580927726 * t18 - 0.5773502691896258 * t17;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_BenesiSpheric", by: "Warps a cube to a sphere; transform made by M.Benesi and Luca.", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 1, nm: 0,
+  params: [{"label":"Scale","min":-2,"max":2,"def":0.81649658092773}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float yy = y * y;
+	float zz = z * z;
+	float t1 = (yy + zz) / (x * x);
+	float t2 = sqrt((t1 < 1.0 ? t1 : 1.0 / t1) + 1.0) * $F0$;
+	float t3 = yy / zz;
+	float t4 = t2 * sqrt((t3 < 1.0 ? t3 : 1.0 / t3) + 1.0);
+	x = x * t2;
+	y = y * t4;
+	z = z * t4;
+}
+`,
+  make: (P) => {
+  const [Scale] = P;
+  return {
+    f: [Scale], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let yy = y * y;
+	let zz = z * z;
+	let t1 = (yy + zz) / (x * x);
+	let t2 = sqrt((t1 < 1.0 ? t1 : 1.0 / t1) + 1.0) * Scale;
+	let t3 = yy / zz;
+	let t4 = t2 * sqrt((t3 < 1.0 ? t3 : 1.0 / t3) + 1.0);
+	x = x * t2;
+	y = y * t4;
+	z = z * t4;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -5995,6 +6543,113 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_FoldingCTetra3d", by: "Coded by Luca GN 2011", kind: 'transform', analytic: false, usesC: true, pow: 2, nf: 3, nm: 0,
+  params: [{"label":"C-Fold 1st half","min":0,"max":10,"def":1,"int":true},{"label":"C-Fold 2nd half","min":0,"max":10,"def":1,"int":true},{"label":"Fold xyz too","min":0,"max":10,"def":0,"int":true}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	bool t1 = int(floor($F2$ + 0.5)) == 0;
+	bool t2 = int(floor($F0$ + 0.5)) == 0;
+	bool t3 = int(floor($F1$ + 0.5)) == 0;
+	bool t4 = !t2 && t3;
+	bool t5 = x + y <= 0.0;
+	float t6 = t5 ? -y : x;
+	bool t7 = t6 + z <= 0.0;
+	float t8 = t7 ? -z : t6;
+	float t9 = t2 ? x : t8;
+	float t10 = t7 ? -t6 : z;
+	float t11 = t5 ? -x : y;
+	bool t12 = t10 + t11 <= 0.0;
+	float t13 = t12 ? -t10 : t11;
+	float t14 = t2 ? y : t13;
+	bool t15 = t9 - t14 <= 0.0;
+	float t16 = t15 ? t14 : t9;
+	float t17 = t12 ? -t11 : t10;
+	float t18 = t2 ? z : t17;
+	bool t19 = t16 - t18 <= 0.0;
+	bool t20 = t2 || !t3;
+	float t21 = t15 ? t9 : t14;
+	float t22 = t19 ? t16 : t18;
+	bool t23 = t20 && !(t21 - t22 <= 0.0);
+	bool t24 = it.J1 + it.J2 <= 0.0;
+	float t25 = t24 ? -it.J2 : it.J1;
+	bool t26 = t25 + it.J3 <= 0.0;
+	float t27 = t26 ? -it.J3 : t25;
+	float t28 = t2 ? it.J1 : t27;
+	float t29 = t24 ? -it.J1 : it.J2;
+	float t30 = t26 ? -t25 : it.J3;
+	bool t31 = t29 + t30 <= 0.0;
+	float t32 = t31 ? -t30 : t29;
+	float t33 = t2 ? it.J2 : t32;
+	bool t34 = t28 - t33 <= 0.0;
+	float t35 = t34 ? t33 : t28;
+	float t36 = t31 ? -t29 : t30;
+	float t37 = t2 ? it.J3 : t36;
+	bool t38 = t35 - t37 <= 0.0;
+	float t39 = t34 ? t28 : t33;
+	float t40 = t38 ? t35 : t37;
+	bool t41 = t20 && !(t39 - t40 <= 0.0);
+	x = t1 ? x : t4 ? t8 : t19 ? t18 : t16;
+	y = t1 ? y : t4 ? t13 : t23 ? t21 : t22;
+	z = t1 ? z : t4 ? t17 : t23 ? t22 : t21;
+	it.J1 = t4 ? t27 : t38 ? t37 : t35;
+	it.J2 = t4 ? t32 : t41 ? t39 : t40;
+	it.J3 = t4 ? t36 : t41 ? t40 : t39;
+}
+`,
+  make: (P) => {
+  const [C_Fold_1st_half, C_Fold_2nd_half, Fold_xyz_too] = P;
+  return {
+    f: [C_Fold_1st_half, C_Fold_2nd_half, Fold_xyz_too], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = Fold_xyz_too == 0;
+	let t2 = C_Fold_1st_half == 0;
+	let t3 = C_Fold_2nd_half == 0;
+	let t4 = !t2 && t3;
+	let t5 = x + y <= 0.0;
+	let t6 = t5 ? -y : x;
+	let t7 = t6 + z <= 0.0;
+	let t8 = t7 ? -z : t6;
+	let t9 = t2 ? x : t8;
+	let t10 = t7 ? -t6 : z;
+	let t11 = t5 ? -x : y;
+	let t12 = t10 + t11 <= 0.0;
+	let t13 = t12 ? -t10 : t11;
+	let t14 = t2 ? y : t13;
+	let t15 = t9 - t14 <= 0.0;
+	let t16 = t15 ? t14 : t9;
+	let t17 = t12 ? -t11 : t10;
+	let t18 = t2 ? z : t17;
+	let t19 = t16 - t18 <= 0.0;
+	let t20 = t2 || !t3;
+	let t21 = t15 ? t9 : t14;
+	let t22 = t19 ? t16 : t18;
+	let t23 = t20 && !(t21 - t22 <= 0.0);
+	let t24 = it.J1 + it.J2 <= 0.0;
+	let t25 = t24 ? -it.J2 : it.J1;
+	let t26 = t25 + it.J3 <= 0.0;
+	let t27 = t26 ? -it.J3 : t25;
+	let t28 = t2 ? it.J1 : t27;
+	let t29 = t24 ? -it.J1 : it.J2;
+	let t30 = t26 ? -t25 : it.J3;
+	let t31 = t29 + t30 <= 0.0;
+	let t32 = t31 ? -t30 : t29;
+	let t33 = t2 ? it.J2 : t32;
+	let t34 = t28 - t33 <= 0.0;
+	let t35 = t34 ? t33 : t28;
+	let t36 = t31 ? -t29 : t30;
+	let t37 = t2 ? it.J3 : t36;
+	let t38 = t35 - t37 <= 0.0;
+	let t39 = t34 ? t28 : t33;
+	let t40 = t38 ? t35 : t37;
+	let t41 = t20 && !(t39 - t40 <= 0.0);
+	x = t1 ? x : t4 ? t8 : t19 ? t18 : t16;
+	y = t1 ? y : t4 ? t13 : t23 ? t21 : t22;
+	z = t1 ? z : t4 ? t17 : t23 ? t22 : t21;
+	it.J1 = t4 ? t27 : t38 ? t37 : t35;
+	it.J2 = t4 ? t32 : t41 ? t39 : t40;
+	it.J3 = t4 ? t36 : t41 ? t40 : t39;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_FoldingIcosa", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 0, nm: 1,
   params: [{"label":"Rotation1 X","min":-180,"max":180,"def":0},{"label":"Rotation1 Y","min":-180,"max":180,"def":0},{"label":"Rotation1 Z","min":-180,"max":180,"def":0}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -6296,6 +6951,90 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_HopSqrtY", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
+  params: [{"label":"fixY","min":-2,"max":2,"def":0},{"label":"fixSq","min":-2,"max":2,"def":0},{"label":"Mul","min":-2,"max":2,"def":1},{"label":"Div","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = y * $F2$ + $F0$;
+	float t2 = sqrt(abs(t1));
+	y = (t1 < 0.0 ? -t2 : t2) / $F3$ + $F1$;
+}
+`,
+  make: (P) => {
+  const [fixY, fixSq, Mul, Div] = P;
+  return {
+    f: [fixY, fixSq, Mul, Div], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = y * Mul + fixY;
+	let t2 = sqrt(abs(t1));
+	y = (t1 < 0.0 ? -t2 : t2) / Div + fixSq;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_HopSqrtZ", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
+  params: [{"label":"fixZ","min":-2,"max":2,"def":0},{"label":"fixSq","min":-2,"max":2,"def":0},{"label":"Mul","min":-2,"max":2,"def":1},{"label":"Div","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = z * $F2$ + $F0$;
+	float t2 = sqrt(abs(t1));
+	z = (t1 < 0.0 ? -t2 : t2) / $F3$ + $F1$;
+}
+`,
+  make: (P) => {
+  const [fixZ, fixSq, Mul, Div] = P;
+  return {
+    f: [fixZ, fixSq, Mul, Div], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = z * Mul + fixZ;
+	let t2 = sqrt(abs(t1));
+	z = (t1 < 0.0 ? -t2 : t2) / Div + fixSq;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_LinCombineCxyz", by: "", kind: 'transform', analytic: false, usesC: true, pow: 0, nf: 9, nm: 0,
+  params: [{"label":"CXx mul","min":-2,"max":2,"def":1},{"label":"CXy mul","min":-2,"max":2,"def":0},{"label":"CXz mul","min":-2,"max":2,"def":0},{"label":"CYx mul","min":-2,"max":2,"def":0},{"label":"CYy mul","min":-2,"max":2,"def":1},{"label":"CYz mul","min":-2,"max":2,"def":0},{"label":"CZx mul","min":-2,"max":2,"def":0},{"label":"CZy mul","min":-2,"max":2,"def":0},{"label":"CZz mul","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float J1_0 = it.J1;
+	float J2_0 = it.J2;
+	it.J1 = J1_0 * $F0$ + J2_0 * $F1$ + it.J3 * $F2$;
+	it.J2 = J1_0 * $F3$ + J2_0 * $F4$ + it.J3 * $F5$;
+	it.J3 = J1_0 * $F6$ + J2_0 * $F7$ + it.J3 * $F8$;
+}
+`,
+  make: (P) => {
+  const [CXx_mul, CXy_mul, CXz_mul, CYx_mul, CYy_mul, CYz_mul, CZx_mul, CZy_mul, CZz_mul] = P;
+  return {
+    f: [CXx_mul, CXy_mul, CXz_mul, CYx_mul, CYy_mul, CYz_mul, CZx_mul, CZy_mul, CZz_mul], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let J1_0 = it.J1;
+	let J2_0 = it.J2;
+	it.J1 = J1_0 * CXx_mul + J2_0 * CXy_mul + it.J3 * CXz_mul;
+	it.J2 = J1_0 * CYx_mul + J2_0 * CYy_mul + it.J3 * CYz_mul;
+	it.J3 = J1_0 * CZx_mul + J2_0 * CZy_mul + it.J3 * CZz_mul;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_LinCombineXYZ", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 9, nm: 0,
+  params: [{"label":"Xx mul","min":-2,"max":2,"def":1},{"label":"Xy mul","min":-2,"max":2,"def":0},{"label":"Xz mul","min":-2,"max":2,"def":0},{"label":"Yx mul","min":-2,"max":2,"def":0},{"label":"Yy mul","min":-2,"max":2,"def":1},{"label":"Yz mul","min":-2,"max":2,"def":0},{"label":"Zx mul","min":-2,"max":2,"def":0},{"label":"Zy mul","min":-2,"max":2,"def":0},{"label":"Zz mul","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float x0 = x;
+	float y0 = y;
+	x = x0 * $F0$ + y0 * $F1$ + z * $F2$;
+	y = x0 * $F3$ + y0 * $F4$ + z * $F5$;
+	z = x0 * $F6$ + y0 * $F7$ + z * $F8$;
+}
+`,
+  make: (P) => {
+  const [Xx_mul, Xy_mul, Xz_mul, Yx_mul, Yy_mul, Yz_mul, Zx_mul, Zy_mul, Zz_mul] = P;
+  return {
+    f: [Xx_mul, Xy_mul, Xz_mul, Yx_mul, Yy_mul, Yz_mul, Zx_mul, Zy_mul, Zz_mul], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let x0 = x;
+	let y0 = y;
+	x = x0 * Xx_mul + y0 * Xy_mul + z * Xz_mul;
+	y = x0 * Yx_mul + y0 * Yy_mul + z * Yz_mul;
+	z = x0 * Zx_mul + y0 * Zy_mul + z * Zz_mul;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_LogX", by: "Formula by Luca GN 2013", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
   params: [{"label":"fixX","min":-2,"max":2,"def":0},{"label":"fixLg","min":-2,"max":2,"def":0.01},{"label":"Mul","min":-2,"max":2,"def":1},{"label":"Base","min":-2,"max":2,"def":0.367879441}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -6315,6 +7054,79 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_MobiusTpx", by: "", kind: 'transform', analytic: false, usesC: false, pow: 1, nf: 12, nm: 0,
+  params: [{"label":"a-x","min":-2,"max":2,"def":1},{"label":"a-y","min":-2,"max":2,"def":0},{"label":"a-z","min":-2,"max":2,"def":0},{"label":"b-x","min":-2,"max":2,"def":0},{"label":"b-y","min":-2,"max":2,"def":0},{"label":"b-z","min":-2,"max":2,"def":0},{"label":"c-x","min":-2,"max":2,"def":0},{"label":"c-y","min":-2,"max":2,"def":0},{"label":"c-z","min":-2,"max":2,"def":0},{"label":"d-x","min":-2,"max":2,"def":1},{"label":"d-y","min":-2,"max":2,"def":0},{"label":"d-z","min":-2,"max":2,"def":0}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float rxy = sqrt(x * x + y * y);
+	float t1 = sqrt($F6$ * $F6$ + $F7$ * $F7$);
+	float t2 = rxy * t1;
+	bool t3 = t2 < 0.0 || t2 > 0.0;
+	float t4 = z * $F8$;
+	float t5 = 1.0 - t4 / t2;
+	float t6 = (t3 ? t5 * (x * $F6$ - y * $F7$) : -z * $F8$) + $F9$;
+	float t7 = (t3 ? t5 * ($F6$ * y + x * $F7$) : t4) + $F10$;
+	float t8 = t6 * t6 + t7 * t7;
+	float t9 = rxy * $F8$ + t1 * z + $F11$;
+	float t10 = t8 + t9 * t9;
+	bool t11 = t10 > 0.0;
+	float t12 = sqrt($F0$ * $F0$ + $F1$ * $F1$);
+	float t13 = rxy * t12;
+	bool t14 = t13 < 0.0 || t13 > 0.0;
+	float t15 = z * $F2$;
+	float t16 = 1.0 - t15 / t13;
+	float t17 = (t14 ? t16 * (x * $F0$ - y * $F1$) : -z * $F2$) + $F3$;
+	float t18 = (t14 ? t16 * ($F0$ * y + x * $F1$) : t15) + $F4$;
+	float t19 = sqrt(t17 * t17 + t18 * t18);
+	float t20 = sqrt(t8);
+	float t21 = t19 * t20;
+	bool t22 = t21 < 0.0 || t21 > 0.0;
+	float t23 = 1.0 / t10;
+	float t24 = rxy * $F2$ + t12 * z + $F5$;
+	float t25 = t24 * t9;
+	float t26 = t25 / t21 + 1.0;
+	x = t11 ? (t22 ? (t17 * t6 + t18 * t7) * t23 * t26 : t25) : 3.0e38;
+	y = t11 ? (t22 ? (t6 * t18 - t17 * t7) * t23 * t26 : -t24 * t9) : 3.0e38;
+	z = t11 ? (t20 * t24 - t19 * t9) * t23 : 3.0e38;
+}
+`,
+  make: (P) => {
+  const [a_x, a_y, a_z, b_x, b_y, b_z, c_x, c_y, c_z, d_x, d_y, d_z] = P;
+  return {
+    f: [a_x, a_y, a_z, b_x, b_y, b_z, c_x, c_y, c_z, d_x, d_y, d_z], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let rxy = sqrt(x * x + y * y);
+	let t1 = sqrt(c_x * c_x + c_y * c_y);
+	let t2 = rxy * t1;
+	let t3 = t2 < 0.0 || t2 > 0.0;
+	let t4 = z * c_z;
+	let t5 = 1.0 - t4 / t2;
+	let t6 = (t3 ? t5 * (x * c_x - y * c_y) : -z * c_z) + d_x;
+	let t7 = (t3 ? t5 * (c_x * y + x * c_y) : t4) + d_y;
+	let t8 = t6 * t6 + t7 * t7;
+	let t9 = rxy * c_z + t1 * z + d_z;
+	let t10 = t8 + t9 * t9;
+	let t11 = t10 > 0.0;
+	let t12 = sqrt(a_x * a_x + a_y * a_y);
+	let t13 = rxy * t12;
+	let t14 = t13 < 0.0 || t13 > 0.0;
+	let t15 = z * a_z;
+	let t16 = 1.0 - t15 / t13;
+	let t17 = (t14 ? t16 * (x * a_x - y * a_y) : -z * a_z) + b_x;
+	let t18 = (t14 ? t16 * (a_x * y + x * a_y) : t15) + b_y;
+	let t19 = sqrt(t17 * t17 + t18 * t18);
+	let t20 = sqrt(t8);
+	let t21 = t19 * t20;
+	let t22 = t21 < 0.0 || t21 > 0.0;
+	let t23 = 1.0 / t10;
+	let t24 = rxy * a_z + t12 * z + b_z;
+	let t25 = t24 * t9;
+	let t26 = t25 / t21 + 1.0;
+	x = t11 ? (t22 ? (t17 * t6 + t18 * t7) * t23 * t26 : t25) : 3.0e38;
+	y = t11 ? (t22 ? (t6 * t18 - t17 * t7) * t23 * t26 : -t24 * t9) : 3.0e38;
+	z = t11 ? (t20 * t24 - t19 * t9) * t23 : 3.0e38;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_NeoSqrX", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
   params: [{"label":"fixX","min":-2,"max":2,"def":0},{"label":"fixSq","min":-2,"max":2,"def":1},{"label":"Mul","min":-2,"max":2,"def":1},{"label":"Div","min":-2,"max":2,"def":1}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -6329,6 +7141,119 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
     run(S, it) { let { x, y, z, w } = S;
 	let t1 = x * Mul + fixX;
 	x = (t1 < 0.0 ? t1 * (fixSq - t1) : t1 * (t1 - fixSq)) / Div - fixX;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_PartlyJuliaR", by: "", kind: 'transform', analytic: false, usesC: true, pow: 0, nf: 11, nm: 0,
+  params: [{"label":"X Center","min":-2,"max":2,"def":0},{"label":"Y Center","min":-2,"max":2,"def":0.5},{"label":"Z Center","min":-2,"max":2,"def":0},{"label":"R Max","min":-2,"max":2,"def":1},{"label":"Speed (max 1)","min":-2,"max":2,"def":0.5},{"label":"X Seed","min":-2,"max":2,"def":0},{"label":"Y Seed","min":-2,"max":2,"def":0},{"label":"Z Seed","min":-2,"max":2,"def":0},{"label":"Inside mode","min":0,"max":10,"def":0,"int":true},{"label":"Recenter","min":-2,"max":2,"def":0},{"label":"Shape","min":0,"max":10,"def":0,"int":true}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	bool t1 = int(floor($F8$ + 0.5)) == 1;
+	bool t2 = int(floor($F10$ + 0.5)) == 1;
+	bool t3 = int(floor($F10$ + 0.5)) == 2;
+	bool t4 = !t2 && !t3;
+	bool t5 = int(floor($F10$ + 0.5)) == 3;
+	bool t6 = t4 && !t5;
+	bool t7 = int(floor($F10$ + 0.5)) == -2;
+	float t8 = z - $F2$;
+	bool t9 = t8 < 0.0;
+	bool t10 = int(floor($F10$ + 0.5)) == 4;
+	bool t11 = int(floor($F10$ + 0.5)) == -4;
+	bool t12 = t2 || t3 || (t4 && t5);
+	bool t13 = t6 && t7 && !t9;
+	bool t14 = t6 && !t7;
+	float t15 = x - $F0$;
+	float t16 = y - $F1$;
+	float t17 = abs(t16) < abs(t8) ? abs(t8) : abs(t16);
+	float t18 = t15 * t15;
+	float t19 = t16 * t16;
+	float t20 = t18 + t19;
+	float t21 = t8 * t8;
+	float t22 = sqrt(t20);
+	float t23 = (abs(t15) < abs(t16) ? abs(t16) : abs(t15)) / abs(t8);
+	float t24 = t12 ? (t2 ? (abs(t15) < t17 ? t17 : abs(t15)) : t3 ? sqrt(t20 / t21) : t22) : t13 ? t22 / t8 : t23;
+	float t25 = (t12 || t13 || (t14 && t10) ? t24 : t14 && !t10 && t11 && !t9 ? t23 : sqrt(t18 + (t19 + t21))) / $F3$;
+	float t26 = t6 && ((t7 && t9) || (!t7 && !t10 && t11 && t9)) ? 1.0 : t25;
+	bool t27 = t26 < 1.0;
+	float t28 = t26 - $F4$;
+	bool t29 = t28 < 0.0;
+	bool t30 = t1 && (!t27 || !t29 || (t27 && t29));
+	bool t31 = !t1 && !t27;
+	bool t32 = t30 || t31 || (!t1 && t27 && !t29);
+	float t33 = x - $F0$ * $F9$;
+	float t34 = t28 / (1.0 - $F4$);
+	float t35 = 1.0 - t34;
+	float t36 = t35 * $F9$;
+	float t37 = x - $F0$ * t36;
+	float t38 = y - $F1$ * $F9$;
+	float t39 = y - $F1$ * t36;
+	float t40 = z - $F2$ * $F9$;
+	float t41 = z - $F2$ * t36;
+	float t42 = it.J1 - $F9$ * $F0$;
+	float t43 = it.J2 - $F9$ * $F1$;
+	float t44 = it.J3 - $F9$ * $F2$;
+	x = t32 ? (t30 ? (t27 ? (t29 ? t33 : t37) : x) : t31 ? x : t37) : t33;
+	y = t32 ? (t30 ? (t27 ? (t29 ? t38 : t39) : y) : t31 ? y : t39) : t38;
+	z = t32 ? (t30 ? (t27 ? (t29 ? t40 : t41) : z) : t31 ? z : t41) : t40;
+	it.J1 = t32 ? (t30 ? (t27 ? (t29 ? $F5$ : t34 * it.J1 + t35 * $F5$) : it.J1) : t31 ? $F5$ : t34 * $F5$ + t35 * t42) : t42;
+	it.J2 = t32 ? (t30 ? (t27 ? (t29 ? $F6$ : t34 * it.J2 + t35 * $F6$) : it.J2) : t31 ? $F6$ : t34 * $F6$ + t35 * t43) : t43;
+	it.J3 = t32 ? (t30 ? (t27 ? (t29 ? $F7$ : t34 * it.J3 + t35 * $F7$) : it.J3) : t31 ? $F7$ : t34 * $F7$ + t35 * t44) : t44;
+}
+`,
+  make: (P) => {
+  const [X_Center, Y_Center, Z_Center, R_Max, Speed_max_1, X_Seed, Y_Seed, Z_Seed, Inside_mode, Recenter, Shape] = P;
+  return {
+    f: [X_Center, Y_Center, Z_Center, R_Max, Speed_max_1, X_Seed, Y_Seed, Z_Seed, Inside_mode, Recenter, Shape], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = Inside_mode == 1;
+	let t2 = Shape == 1;
+	let t3 = Shape == 2;
+	let t4 = !t2 && !t3;
+	let t5 = Shape == 3;
+	let t6 = t4 && !t5;
+	let t7 = Shape == -2;
+	let t8 = z - Z_Center;
+	let t9 = t8 < 0.0;
+	let t10 = Shape == 4;
+	let t11 = Shape == -4;
+	let t12 = t2 || t3 || (t4 && t5);
+	let t13 = t6 && t7 && !t9;
+	let t14 = t6 && !t7;
+	let t15 = x - X_Center;
+	let t16 = y - Y_Center;
+	let t17 = abs(t16) < abs(t8) ? abs(t8) : abs(t16);
+	let t18 = t15 * t15;
+	let t19 = t16 * t16;
+	let t20 = t18 + t19;
+	let t21 = t8 * t8;
+	let t22 = sqrt(t20);
+	let t23 = (abs(t15) < abs(t16) ? abs(t16) : abs(t15)) / abs(t8);
+	let t24 = t12 ? (t2 ? (abs(t15) < t17 ? t17 : abs(t15)) : t3 ? sqrt(t20 / t21) : t22) : t13 ? t22 / t8 : t23;
+	let t25 = (t12 || t13 || (t14 && t10) ? t24 : t14 && !t10 && t11 && !t9 ? t23 : sqrt(t18 + (t19 + t21))) / R_Max;
+	let t26 = t6 && ((t7 && t9) || (!t7 && !t10 && t11 && t9)) ? 1.0 : t25;
+	let t27 = t26 < 1.0;
+	let t28 = t26 - Speed_max_1;
+	let t29 = t28 < 0.0;
+	let t30 = t1 && (!t27 || !t29 || (t27 && t29));
+	let t31 = !t1 && !t27;
+	let t32 = t30 || t31 || (!t1 && t27 && !t29);
+	let t33 = x - X_Center * Recenter;
+	let t34 = t28 / (1.0 - Speed_max_1);
+	let t35 = 1.0 - t34;
+	let t36 = t35 * Recenter;
+	let t37 = x - X_Center * t36;
+	let t38 = y - Y_Center * Recenter;
+	let t39 = y - Y_Center * t36;
+	let t40 = z - Z_Center * Recenter;
+	let t41 = z - Z_Center * t36;
+	let t42 = it.J1 - Recenter * X_Center;
+	let t43 = it.J2 - Recenter * Y_Center;
+	let t44 = it.J3 - Recenter * Z_Center;
+	x = t32 ? (t30 ? (t27 ? (t29 ? t33 : t37) : x) : t31 ? x : t37) : t33;
+	y = t32 ? (t30 ? (t27 ? (t29 ? t38 : t39) : y) : t31 ? y : t39) : t38;
+	z = t32 ? (t30 ? (t27 ? (t29 ? t40 : t41) : z) : t31 ? z : t41) : t40;
+	it.J1 = t32 ? (t30 ? (t27 ? (t29 ? X_Seed : t34 * it.J1 + t35 * X_Seed) : it.J1) : t31 ? X_Seed : t34 * X_Seed + t35 * t42) : t42;
+	it.J2 = t32 ? (t30 ? (t27 ? (t29 ? Y_Seed : t34 * it.J2 + t35 * Y_Seed) : it.J2) : t31 ? Y_Seed : t34 * Y_Seed + t35 * t43) : t43;
+	it.J3 = t32 ? (t30 ? (t27 ? (t29 ? Z_Seed : t34 * it.J3 + t35 * Z_Seed) : it.J3) : t31 ? Z_Seed : t34 * Z_Seed + t35 * t44) : t44;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -6379,6 +7304,31 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	x = x0 * mb3d_rotate_m0[0][0] + y0 * mb3d_rotate_m0[0][1] + z * mb3d_rotate_m0[0][2];
 	y = x0 * mb3d_rotate_m0[1][0] + y0 * mb3d_rotate_m0[1][1] + z * mb3d_rotate_m0[1][2];
 	z = x0 * mb3d_rotate_m0[2][0] + y0 * mb3d_rotate_m0[2][1] + z * mb3d_rotate_m0[2][2];
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_RotateC", by: "", kind: 'transform', analytic: false, usesC: true, pow: 0, nf: 0, nm: 1,
+  params: [{"label":"Rotation C X","min":-180,"max":180,"def":0},{"label":"Rotation C Y","min":-180,"max":180,"def":0},{"label":"Rotation C Z","min":-180,"max":180,"def":0}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float J1_0 = it.J1;
+	float J2_0 = it.J2;
+	it.J1 = J1_0 * $M0$[0][0] + J2_0 * $M0$[0][1] + it.J3 * $M0$[0][2];
+	it.J2 = J1_0 * $M0$[1][0] + J2_0 * $M0$[1][1] + it.J3 * $M0$[1][2];
+	it.J3 = J1_0 * $M0$[2][0] + J2_0 * $M0$[2][1] + it.J3 * $M0$[2][2];
+}
+`,
+  make: (P) => {
+  const [Rotation_C_X, Rotation_C_Y, Rotation_C_Z] = P;
+  let mb3d_rotatec_m0;
+  mb3d_rotatec_m0 = m3_rot3(Rotation_C_X, Rotation_C_Y, Rotation_C_Z);
+  return {
+    f: [], m: [mb3d_rotatec_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let J1_0 = it.J1;
+	let J2_0 = it.J2;
+	it.J1 = J1_0 * mb3d_rotatec_m0[0][0] + J2_0 * mb3d_rotatec_m0[0][1] + it.J3 * mb3d_rotatec_m0[0][2];
+	it.J2 = J1_0 * mb3d_rotatec_m0[1][0] + J2_0 * mb3d_rotatec_m0[1][1] + it.J3 * mb3d_rotatec_m0[1][2];
+	it.J3 = J1_0 * mb3d_rotatec_m0[2][0] + J2_0 * mb3d_rotatec_m0[2][1] + it.J3 * mb3d_rotatec_m0[2][2];
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -6468,6 +7418,49 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_RotateXYonItsP", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 3, nm: 1,
+  params: [{"label":"Reference rotation X","min":-180,"max":180,"def":0},{"label":"Reference rotation Y","min":-180,"max":180,"def":0},{"label":"Reference rotation Z","min":-180,"max":180,"def":0},{"label":"Iteration multiplier","min":-12,"max":12,"def":6},{"label":"Iteration sub","min":-2,"max":2,"def":0.5},{"label":"Iteration pow","min":-2,"max":2,"def":-0.8}],
+  glsl: `const float $_mb3d_rotatexyonitsp_DEG2RAD = 0.017453292519943295;
+void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	int t1 = it.bFirstIt + 1;
+	float t2 = $_mb3d_rotatexyonitsp_DEG2RAD * (m3_exp_x87(log(abs(float(t1) - $F1$)) * $F2$) * $F0$);
+	float t3 = cos(t2);
+	float t4 = x * $M0$[0][0] + y * $M0$[0][1] + z * $M0$[0][2];
+	float t5 = sin(t2);
+	float t6 = x * $M0$[1][0] + y * $M0$[1][1] + z * $M0$[1][2];
+	float t7 = t3 * t4 + t5 * t6;
+	float t8 = t6 * t3 - t4 * t5;
+	float t9 = x * $M0$[2][0] + y * $M0$[2][1] + z * $M0$[2][2];
+	x = t7 * $M0$[0][0] + t8 * $M0$[1][0] + t9 * $M0$[2][0];
+	y = t7 * $M0$[0][1] + t8 * $M0$[1][1] + t9 * $M0$[2][1];
+	z = t7 * $M0$[0][2] + t8 * $M0$[1][2] + t9 * $M0$[2][2];
+	it.bFirstIt = t1;
+}
+`,
+  make: (P) => {
+  const [Reference_rotation_X, Reference_rotation_Y, Reference_rotation_Z, Iteration_multiplier, Iteration_sub, Iteration_pow] = P;
+  const mb3d_rotatexyonitsp_DEG2RAD = 0.017453292519943295;
+  let mb3d_rotatexyonitsp_m0;
+  mb3d_rotatexyonitsp_m0 = m3_rot3(Reference_rotation_X, Reference_rotation_Y, Reference_rotation_Z);
+  return {
+    f: [Iteration_multiplier, Iteration_sub, Iteration_pow], m: [mb3d_rotatexyonitsp_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = it.bFirstIt + 1;
+	let t2 = mb3d_rotatexyonitsp_DEG2RAD * (m3_exp_x87(log(abs(float(t1) - Iteration_sub)) * Iteration_pow) * Iteration_multiplier);
+	let t3 = cos(t2);
+	let t4 = x * mb3d_rotatexyonitsp_m0[0][0] + y * mb3d_rotatexyonitsp_m0[0][1] + z * mb3d_rotatexyonitsp_m0[0][2];
+	let t5 = sin(t2);
+	let t6 = x * mb3d_rotatexyonitsp_m0[1][0] + y * mb3d_rotatexyonitsp_m0[1][1] + z * mb3d_rotatexyonitsp_m0[1][2];
+	let t7 = t3 * t4 + t5 * t6;
+	let t8 = t6 * t3 - t4 * t5;
+	let t9 = x * mb3d_rotatexyonitsp_m0[2][0] + y * mb3d_rotatexyonitsp_m0[2][1] + z * mb3d_rotatexyonitsp_m0[2][2];
+	x = t7 * mb3d_rotatexyonitsp_m0[0][0] + t8 * mb3d_rotatexyonitsp_m0[1][0] + t9 * mb3d_rotatexyonitsp_m0[2][0];
+	y = t7 * mb3d_rotatexyonitsp_m0[0][1] + t8 * mb3d_rotatexyonitsp_m0[1][1] + t9 * mb3d_rotatexyonitsp_m0[2][1];
+	z = t7 * mb3d_rotatexyonitsp_m0[0][2] + t8 * mb3d_rotatexyonitsp_m0[1][2] + t9 * mb3d_rotatexyonitsp_m0[2][2];
+	it.bFirstIt = t1;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_RotatedAbs", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 2, nm: 1,
   params: [{"label":"Fold rotation X","min":-180,"max":180,"def":0},{"label":"Fold rotation Y","min":-180,"max":180,"def":0},{"label":"Fold rotation Z","min":-180,"max":180,"def":0},{"label":"AddX","min":-2,"max":2,"def":0},{"label":"SubX","min":-2,"max":2,"def":0}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -6524,6 +7517,37 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_SinePow2", by: "", kind: 'transform', analytic: false, usesC: false, pow: 2, nf: 2, nm: 0,
+  params: [{"label":"Y multiplier","min":-2,"max":2,"def":1},{"label":"Z multiplier","min":-2,"max":2,"def":-1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float xx = x * x;
+	float yy = y * y;
+	float rxy2 = xx + yy;
+	float t1 = (rxy2 - z * z) / rxy2;
+	float t2 = t1 * (y * x);
+	float t3 = sqrt(rxy2) * $F1$ * z;
+	x = (xx - yy) * t1;
+	y = (t2 + t2) * $F0$;
+	z = t3 + t3;
+}
+`,
+  make: (P) => {
+  const [Y_multiplier, Z_multiplier] = P;
+  return {
+    f: [Y_multiplier, Z_multiplier], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let xx = x * x;
+	let yy = y * y;
+	let rxy2 = xx + yy;
+	let t1 = (rxy2 - z * z) / rxy2;
+	let t2 = t1 * (y * x);
+	let t3 = sqrt(rxy2) * Z_multiplier * z;
+	x = (xx - yy) * t1;
+	y = (t2 + t2) * Y_multiplier;
+	z = t3 + t3;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_SinhX", by: "Formula by Luca GN 2013", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
   params: [{"label":"fixX","min":-2,"max":2,"def":0},{"label":"fixLg","min":-2,"max":2,"def":0},{"label":"Mul","min":-4,"max":4,"def":-2},{"label":"Base","min":-2,"max":2,"def":0.367879441}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -6540,6 +7564,40 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	let t1 = x * Mul + fixX;
 	let t2 = Base * log2(abs(t1) + abs(fixLg));
 	x = !m3_signbit(t1) ? t2 : -t2;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_SinhY", by: "Formula by Luca GN 2013", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
+  params: [{"label":"fixY","min":-2,"max":2,"def":0},{"label":"fixLg","min":-2,"max":2,"def":0},{"label":"Mul","min":-4,"max":4,"def":-2},{"label":"Base","min":-2,"max":2,"def":0.367879441}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = y * $F2$ + $F0$;
+	y = $F3$ * log2(t1 + sqrt(t1 * t1 + 1.0)) - $F1$;
+}
+`,
+  make: (P) => {
+  const [fixY, fixLg, Mul, Base] = P;
+  return {
+    f: [fixY, fixLg, Mul, Base], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = y * Mul + fixY;
+	y = Base * log2(t1 + sqrt(t1 * t1 + 1.0)) - fixLg;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_SinhZ", by: "Formula by Luca GN 2013", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 4, nm: 0,
+  params: [{"label":"fixZ","min":-2,"max":2,"def":0},{"label":"fixLg","min":-2,"max":2,"def":0},{"label":"Mul","min":-4,"max":4,"def":-2},{"label":"Base","min":-2,"max":2,"def":0.367879441}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = z * $F2$ + $F0$;
+	z = $F3$ * log2(t1 + sqrt(t1 * t1 + 1.0)) - $F1$;
+}
+`,
+  make: (P) => {
+  const [fixZ, fixLg, Mul, Base] = P;
+  return {
+    f: [fixZ, fixLg, Mul, Base], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = z * Mul + fixZ;
+	z = Base * log2(t1 + sqrt(t1 * t1 + 1.0)) - fixLg;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -6568,6 +7626,26 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_SquareR", by: "", kind: 'transform', analytic: false, usesC: false, pow: 2, nf: 0, nm: 0,
+  params: [],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = it.Rout / sqrt(it.Rout);
+	x = x * t1;
+	y = y * t1;
+	z = z * t1;
+}
+`,
+  make: (P) => {
+  return {
+    f: [], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = it.Rout / sqrt(it.Rout);
+	x = x * t1;
+	y = y * t1;
+	z = z * t1;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_Translate", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 3, nm: 0,
   params: [{"label":"X add","min":-2,"max":2,"def":0},{"label":"Y add","min":-2,"max":2,"def":0},{"label":"Z add","min":-2,"max":2,"def":0}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -6587,6 +7665,20 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_YplusSinZ", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 0, nm: 0,
+  params: [],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	y = y + sin(z);
+}
+`,
+  make: (P) => {
+  return {
+    f: [], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	y = y + sin(z);
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_YplusSinZ2", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 2, nm: 0,
   params: [{"label":"h (phase)","min":-6,"max":6,"def":3},{"label":"k (ampli)","min":-2,"max":2,"def":1}],
   glsl: `const float $_mb3d_yplussinz2_PI = 3.141592653589793;
@@ -6601,6 +7693,25 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
     f: [h_phase, k_ampli], m: [],
     run(S, it) { let { x, y, z, w } = S;
 	y = 0.5 * (cos(mb3d_yplussinz2_PI * (z * h_phase)) * k_ampli - k_ampli + 2.0) * sin(z) + y;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_addC", by: "", kind: 'transform', analytic: false, usesC: true, pow: 0, nf: 3, nm: 0,
+  params: [{"label":"Cx multiplier","min":-2,"max":2,"def":1},{"label":"Cy multiplier","min":-2,"max":2,"def":1},{"label":"Cz multiplier","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	x = x + it.J1 * $F0$;
+	y = y + it.J2 * $F1$;
+	z = z + it.J3 * $F2$;
+}
+`,
+  make: (P) => {
+  const [Cx_multiplier, Cy_multiplier, Cz_multiplier] = P;
+  return {
+    f: [Cx_multiplier, Cy_multiplier, Cz_multiplier], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	x = x + it.J1 * Cx_multiplier;
+	y = y + it.J2 * Cy_multiplier;
+	z = z + it.J3 * Cz_multiplier;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -6651,6 +7762,36 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	y = y_size < 0.0 || y_size > 0.0 ? y - roundEven(y / y_size) * y_size : y;
 	z = z_size < 0.0 || z_size > 0.0 ? z - roundEven(z / z_size) * z_size : z;
 	w = w_size < 0.0 || w_size > 0.0 ? w - roundEven(w / w_size) * w_size : w;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_conj", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 0, nm: 0,
+  params: [],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	y = -y;
+	z = -z;
+}
+`,
+  make: (P) => {
+  return {
+    f: [], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	y = -y;
+	z = -z;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_conj2D", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 0, nm: 0,
+  params: [],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	y = -y;
+}
+`,
+  make: (P) => {
+  return {
+    f: [], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	y = -y;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -7029,6 +8170,47 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_kamtor", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 14, nm: 0,
+  params: [{"label":"Soft1","min":-2.1,"max":2.1,"def":1.05},{"label":"Soft2","min":-2,"max":2,"def":-0.05},{"label":"A1","min":-2,"max":2,"def":1},{"label":"B1","min":-2,"max":2,"def":0},{"label":"C1","min":-2,"max":2,"def":0},{"label":"D1","min":-2,"max":2,"def":0},{"label":"E1","min":-2,"max":2,"def":0},{"label":"F1","min":-2,"max":2,"def":0},{"label":"A2","min":-2,"max":2,"def":0},{"label":"B2","min":-2,"max":2,"def":-1},{"label":"C2","min":-2,"max":2,"def":1},{"label":"D2","min":-2,"max":2,"def":0},{"label":"E2","min":-2,"max":2,"def":0},{"label":"F2","min":-2,"max":2,"def":0}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float xx = x * x;
+	float yy = y * y;
+	float t1 = x * y;
+	float rxy = sqrt(xx + yy);
+	float t2 = x * $F2$ + y * $F3$ + xx * $F4$ + yy * $F5$ + t1 * $F6$ + rxy * $F7$;
+	float t3 = rxy * $F1$ + z * $F0$;
+	bool t4 = abs(t3) < 1.0;
+	float t5 = 1.0 / t3;
+	float t6 = t4 ? t3 : t5;
+	float t7 = x * $F8$ + y * $F9$ + xx * $F10$ + yy * $F11$ + t1 * $F12$ + rxy * $F13$;
+	float t8 = t4 ? sqrt(1.0 - t3 * t3) : sqrt(1.0 - t5 * t5);
+	x = t2 * t6 + t7 * t8;
+	y = t2 * t8 + t7 * t6;
+	z = t3;
+}
+`,
+  make: (P) => {
+  const [Soft1, Soft2, A1, B1, C1, D1, E1, F1, A2, B2, C2_, D2, E2, F2] = P;
+  return {
+    f: [Soft1, Soft2, A1, B1, C1, D1, E1, F1, A2, B2, C2_, D2, E2, F2], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let xx = x * x;
+	let yy = y * y;
+	let t1 = x * y;
+	let rxy = sqrt(xx + yy);
+	let t2 = x * A1 + y * B1 + xx * C1 + yy * D1 + t1 * E1 + rxy * F1;
+	let t3 = rxy * Soft2 + z * Soft1;
+	let t4 = abs(t3) < 1.0;
+	let t5 = 1.0 / t3;
+	let t6 = t4 ? t3 : t5;
+	let t7 = x * A2 + y * B2 + xx * C2_ + yy * D2 + t1 * E2 + rxy * F2;
+	let t8 = t4 ? sqrt(1.0 - t3 * t3) : sqrt(1.0 - t5 * t5);
+	x = t2 * t6 + t7 * t8;
+	y = t2 * t8 + t7 * t6;
+	z = t3;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_lorenz", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 5, nm: 0,
   params: [{"label":"Strength","min":-2,"max":2,"def":1},{"label":"Alpha","min":-2,"max":2,"def":0.5},{"label":"Beta","min":-4,"max":4,"def":-2},{"label":"Gamma","min":-2,"max":2,"def":1},{"label":"r","min":-3,"max":3,"def":-1.5}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -7156,6 +8338,25 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_reciprocalX3", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 2, nm: 0,
+  params: [{"label":"Limiter","min":-2,"max":2,"def":0.5}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 1.0 / (abs(x) + $F0$);
+	x = !m3_signbit(x) ? $F1$ - t1 : t1 - $F1$;
+}
+`,
+  make: (P) => {
+  const [Limiter] = P;
+  let mb3d_reciprocalx3_p_rcp_Limiter;
+  mb3d_reciprocalx3_p_rcp_Limiter = 1.0 / max(1e-30, Limiter);
+  return {
+    f: [Limiter, mb3d_reciprocalx3_p_rcp_Limiter], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 1.0 / (abs(x) + Limiter);
+	x = !m3_signbit(x) ? mb3d_reciprocalx3_p_rcp_Limiter - t1 : t1 - mb3d_reciprocalx3_p_rcp_Limiter;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_reciprocalX3b", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 6, nm: 0,
   params: [{"label":"Limiter1","min":-2,"max":2,"def":0.67},{"label":"Limiter2","min":-2,"max":2,"def":0.67},{"label":"mul1","min":-2,"max":2,"def":1},{"label":"mul2","min":-2,"max":2,"def":1}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -7174,6 +8375,25 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
     run(S, it) { let { x, y, z, w } = S;
 	let t1 = mb3d_reciprocalx3b_p_rcp_Limiter1 - 1.0 / (abs(x * mul1) + Limiter1) + (mb3d_reciprocalx3b_p_rcp_Limiter2 - 1.0 / (abs(x * x * mul2) + Limiter2));
 	x = !m3_signbit(x) ? t1 : -t1;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_reciprocalY3", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 2, nm: 0,
+  params: [{"label":"Limiter","min":-2,"max":2,"def":0.5}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = 1.0 / (abs(y) + $F0$);
+	y = !m3_signbit(y) ? $F1$ - t1 : t1 - $F1$;
+}
+`,
+  make: (P) => {
+  const [Limiter] = P;
+  let mb3d_reciprocaly3_p_rcp_Limiter;
+  mb3d_reciprocaly3_p_rcp_Limiter = 1.0 / max(1e-30, Limiter);
+  return {
+    f: [Limiter, mb3d_reciprocaly3_p_rcp_Limiter], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = 1.0 / (abs(y) + Limiter);
+	y = !m3_signbit(y) ? mb3d_reciprocaly3_p_rcp_Limiter - t1 : t1 - mb3d_reciprocaly3_p_rcp_Limiter;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -7241,6 +8461,25 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	y = (x0 + y * Alpha + w) * Strength;
 	z = (Beta + x0 * z0) * Strength;
 	w = (Delta * w - Gamma_ * z0) * Strength;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "_scaleC", by: "", kind: 'transform', analytic: false, usesC: true, pow: 0, nf: 3, nm: 0,
+  params: [{"label":"ScaleCx","min":-2,"max":2,"def":1},{"label":"ScaleCy","min":-2,"max":2,"def":1},{"label":"ScaleCz","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	it.J1 = it.J1 * $F0$;
+	it.J2 = it.J2 * $F1$;
+	it.J3 = it.J3 * $F2$;
+}
+`,
+  make: (P) => {
+  const [ScaleCx, ScaleCy, ScaleCz] = P;
+  return {
+    f: [ScaleCx, ScaleCy, ScaleCz], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	it.J1 = it.J1 * ScaleCx;
+	it.J2 = it.J2 * ScaleCy;
+	it.J3 = it.J3 * ScaleCz;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -7499,6 +8738,25 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "_updateC", by: "", kind: 'transform', analytic: false, usesC: true, pow: 0, nf: 2, nm: 0,
+  params: [{"label":"xyz mul","min":-2,"max":2,"def":1},{"label":"C-xyz mul","min":-2,"max":2,"def":0}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	it.J1 = x * $F0$ + it.J1 * $F1$;
+	it.J2 = y * $F0$ + it.J2 * $F1$;
+	it.J3 = z * $F0$ + it.J3 * $F1$;
+}
+`,
+  make: (P) => {
+  const [xyz_mul, C_xyz_mul] = P;
+  return {
+    f: [xyz_mul, C_xyz_mul], m: [],
+    run(S, it) { let { x, y, z, w } = S;
+	it.J1 = x * xyz_mul + it.J1 * C_xyz_mul;
+	it.J2 = y * xyz_mul + it.J2 * C_xyz_mul;
+	it.J3 = z * xyz_mul + it.J3 * C_xyz_mul;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "_vanderpol", by: "Formula by Luca GN 2011", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 8, nm: 0,
   params: [{"label":"Strength","min":-2,"max":2,"def":1},{"label":"Alpha","min":-4,"max":4,"def":2},{"label":"Beta","min":-2,"max":2,"def":0.6},{"label":"Gamma","min":-2,"max":2,"def":0.1},{"label":"Delta","min":-2,"max":2,"def":0.4},{"label":"Phi","min":-4,"max":4,"def":2},{"label":"r1","min":-2.8,"max":2.8,"def":1.4},{"label":"r2","min":-2.8,"max":2.8,"def":1.4}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -7521,6 +8779,47 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	y = (y0 * Beta + w) * Strength;
 	z = y0 * Gamma_ - x0 * Delta + (-(x0 * x0) * r1 + Phi) * z;
 	w = x0 * Gamma_ - y0 * Delta + (-(y0 * y0) * r2 + Alpha) * w;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "amazingIFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 7, nm: 1,
+  params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":5},{"label":"Rotation Y","min":-180,"max":180,"def":5},{"label":"Rotation Z","min":-180,"max":180,"def":5},{"label":"Fold X","min":-2,"max":2,"def":0.5},{"label":"Fold Y","min":-2,"max":2,"def":0.5},{"label":"Fold Z","min":-2,"max":2,"def":0},{"label":"1/Min R (gt or eq 1)","min":-62,"max":62,"def":31}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = abs(x + $F5$) - (abs(x - $F5$) + x) + $F0$;
+	float t2 = abs(y + $F4$) - (abs(y - $F4$) + y) + $F1$;
+	float t3 = abs(z + $F3$) - (abs(z - $F3$) + z) + $F2$;
+	float t4 = t1 * $M0$[0][0] + t2 * $M0$[0][1] + t3 * $M0$[0][2];
+	float t5 = t1 * $M0$[1][0] + t2 * $M0$[1][1] + t3 * $M0$[1][2];
+	float t6 = t1 * $M0$[2][0] + t2 * $M0$[2][1] + t3 * $M0$[2][2];
+	float t7 = 1.0 / (t4 * t4 + t5 * t5 + t6 * t6);
+	bool t8 = t7 <= 1.0;
+	float t9 = $F6$ <= t7 ? $F6$ : t7;
+	x = t8 ? t4 : t4 * t9;
+	y = t8 ? t5 : t5 * t9;
+	z = t8 ? t6 : t6 * t9;
+	it.VaryScale = t8 ? it.VaryScale : abs(it.VaryScale * t9);
+}
+`,
+  make: (P) => {
+  const [Add_X, Add_Y, Add_Z, Rotation_X, Rotation_Y, Rotation_Z, Fold_X, Fold_Y, Fold_Z, p1_Min_R_gt_or_eq_1] = P;
+  let mb3d_amazingifs_m0;
+  mb3d_amazingifs_m0 = m3_rot3(Rotation_X, Rotation_Y, Rotation_Z);
+  return {
+    f: [Add_X, Add_Y, Add_Z, Fold_X, Fold_Y, Fold_Z, p1_Min_R_gt_or_eq_1], m: [mb3d_amazingifs_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = abs(x + Fold_Z) - (abs(x - Fold_Z) + x) + Add_X;
+	let t2 = abs(y + Fold_Y) - (abs(y - Fold_Y) + y) + Add_Y;
+	let t3 = abs(z + Fold_X) - (abs(z - Fold_X) + z) + Add_Z;
+	let t4 = t1 * mb3d_amazingifs_m0[0][0] + t2 * mb3d_amazingifs_m0[0][1] + t3 * mb3d_amazingifs_m0[0][2];
+	let t5 = t1 * mb3d_amazingifs_m0[1][0] + t2 * mb3d_amazingifs_m0[1][1] + t3 * mb3d_amazingifs_m0[1][2];
+	let t6 = t1 * mb3d_amazingifs_m0[2][0] + t2 * mb3d_amazingifs_m0[2][1] + t3 * mb3d_amazingifs_m0[2][2];
+	let t7 = 1.0 / (t4 * t4 + t5 * t5 + t6 * t6);
+	let t8 = t7 <= 1.0;
+	let t9 = p1_Min_R_gt_or_eq_1 <= t7 ? p1_Min_R_gt_or_eq_1 : t7;
+	x = t8 ? t4 : t4 * t9;
+	y = t8 ? t5 : t5 * t9;
+	z = t8 ? t6 : t6 * t9;
+	it.VaryScale = t8 ? it.VaryScale : abs(it.VaryScale * t9);
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
@@ -7616,6 +8915,39 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } },
+{ id: "tilingbrick2IFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 6, nm: 1,
+  params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":0},{"label":"Rotation Y","min":-180,"max":180,"def":0},{"label":"Rotation Z","min":-180,"max":180,"def":0},{"label":"Fold X","min":-8,"max":8,"def":4},{"label":"Fold Y","min":-6,"max":6,"def":3},{"label":"Inclination","min":-2,"max":2,"def":0.75}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = x + $F0$;
+	float t2 = y + $F1$;
+	float t3 = z + $F2$;
+	float t4 = t1 * $M0$[1][0] + t2 * $M0$[1][1] + t3 * $M0$[1][2];
+	float t5 = float(int(roundEven(t4 / $F4$)));
+	float t6 = $F5$ * t5 + (t1 * $M0$[0][0] + t2 * $M0$[0][1] + t3 * $M0$[0][2]);
+	x = t6 - roundEven(t6 / $F3$) * $F3$;
+	y = t4 - t5 * $F4$;
+	z = t1 * $M0$[2][0] + t2 * $M0$[2][1] + t3 * $M0$[2][2];
+}
+`,
+  make: (P) => {
+  const [Add_X, Add_Y, Add_Z, Rotation_X, Rotation_Y, Rotation_Z, Fold_X, Fold_Y, Inclination] = P;
+  let mb3d_tilingbrick2ifs_m0;
+  mb3d_tilingbrick2ifs_m0 = m3_rot3(Rotation_X, Rotation_Y, Rotation_Z);
+  return {
+    f: [Add_X, Add_Y, Add_Z, Fold_X, Fold_Y, Inclination], m: [mb3d_tilingbrick2ifs_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = x + Add_X;
+	let t2 = y + Add_Y;
+	let t3 = z + Add_Z;
+	let t4 = t1 * mb3d_tilingbrick2ifs_m0[1][0] + t2 * mb3d_tilingbrick2ifs_m0[1][1] + t3 * mb3d_tilingbrick2ifs_m0[1][2];
+	let t5 = float(int(roundEven(t4 / Fold_Y)));
+	let t6 = Inclination * t5 + (t1 * mb3d_tilingbrick2ifs_m0[0][0] + t2 * mb3d_tilingbrick2ifs_m0[0][1] + t3 * mb3d_tilingbrick2ifs_m0[0][2]);
+	x = t6 - roundEven(t6 / Fold_X) * Fold_X;
+	y = t4 - t5 * Fold_Y;
+	z = t1 * mb3d_tilingbrick2ifs_m0[2][0] + t2 * mb3d_tilingbrick2ifs_m0[2][1] + t3 * mb3d_tilingbrick2ifs_m0[2][2];
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
 { id: "trans-qIFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 5, nm: 1,
   params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":0},{"label":"Rotation Y","min":-180,"max":180,"def":0},{"label":"Rotation Z","min":-180,"max":180,"def":0},{"label":"Quadratic X","min":-4,"max":4,"def":2},{"label":"Quadratic Y","min":-4,"max":4,"def":2}],
   glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
@@ -7648,6 +8980,68 @@ void $_run(inout float x, inout float y, inout float z, inout float w, inout M3I
 	x = t4 <= 0.0 ? t4 : (1.0 - t5) * t4 + t5 * t4 * t4;
 	y = t6 <= 0.0 ? t6 : (1.0 - t7) * t6 + t7 * t6 * t6;
 	z = t1 * mb3d_trans_qifs_m0[2][0] + t2 * mb3d_trans_qifs_m0[2][1] + t3 * mb3d_trans_qifs_m0[2][2];
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "transform2IFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 6, nm: 1,
+  params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":0},{"label":"Rotation Y","min":-180,"max":180,"def":0},{"label":"Rotation Z","min":-180,"max":180,"def":0},{"label":"Abs X","min":0,"max":10,"def":0,"int":true},{"label":"Abs Y","min":0,"max":10,"def":1,"int":true},{"label":"Abs Z","min":0,"max":10,"def":0,"int":true}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = int(floor($F3$ + 0.5)) == 0 ? x : abs(x);
+	float t2 = int(floor($F4$ + 0.5)) == 0 ? y : abs(y);
+	float t3 = int(floor($F5$ + 0.5)) == 0 ? z : abs(z);
+	x = t1 * $M0$[0][0] + t2 * $M0$[0][1] + t3 * $M0$[0][2] + $F0$;
+	y = t1 * $M0$[1][0] + t2 * $M0$[1][1] + t3 * $M0$[1][2] + $F1$;
+	z = t1 * $M0$[2][0] + t2 * $M0$[2][1] + t3 * $M0$[2][2] + $F2$;
+}
+`,
+  make: (P) => {
+  const [Add_X, Add_Y, Add_Z, Rotation_X, Rotation_Y, Rotation_Z, Abs_X, Abs_Y, Abs_Z] = P;
+  let mb3d_transform2ifs_m0;
+  mb3d_transform2ifs_m0 = m3_rot3(Rotation_X, Rotation_Y, Rotation_Z);
+  return {
+    f: [Add_X, Add_Y, Add_Z, Abs_X, Abs_Y, Abs_Z], m: [mb3d_transform2ifs_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = Abs_X == 0 ? x : abs(x);
+	let t2 = Abs_Y == 0 ? y : abs(y);
+	let t3 = Abs_Z == 0 ? z : abs(z);
+	x = t1 * mb3d_transform2ifs_m0[0][0] + t2 * mb3d_transform2ifs_m0[0][1] + t3 * mb3d_transform2ifs_m0[0][2] + Add_X;
+	y = t1 * mb3d_transform2ifs_m0[1][0] + t2 * mb3d_transform2ifs_m0[1][1] + t3 * mb3d_transform2ifs_m0[1][2] + Add_Y;
+	z = t1 * mb3d_transform2ifs_m0[2][0] + t2 * mb3d_transform2ifs_m0[2][1] + t3 * mb3d_transform2ifs_m0[2][2] + Add_Z;
+  S.x = x; S.y = y; S.z = z; S.w = w; }
+  };
+} },
+{ id: "transformIFS", by: "", kind: 'transform', analytic: false, usesC: false, pow: 0, nf: 7, nm: 1,
+  params: [{"label":"Add X","min":-2,"max":2,"def":0},{"label":"Add Y","min":-2,"max":2,"def":0},{"label":"Add Z","min":-2,"max":2,"def":0},{"label":"Rotation X","min":-180,"max":180,"def":0},{"label":"Rotation Y","min":-180,"max":180,"def":0},{"label":"Rotation Z","min":-180,"max":180,"def":0},{"label":"Abs X","min":0,"max":10,"def":0,"int":true},{"label":"Abs Y","min":0,"max":10,"def":1,"int":true},{"label":"Abs Z","min":0,"max":10,"def":0,"int":true},{"label":"Scale","min":-2,"max":2,"def":1}],
+  glsl: `void $_run(inout float x, inout float y, inout float z, inout float w, inout M3It it) {
+	float t1 = x * $F6$ + $F0$;
+	float t2 = y * $F6$ + $F1$;
+	float t3 = z * $F6$ + $F2$;
+	float t4 = t1 * $M0$[0][0] + t2 * $M0$[0][1] + t3 * $M0$[0][2];
+	float t5 = t1 * $M0$[1][0] + t2 * $M0$[1][1] + t3 * $M0$[1][2];
+	float t6 = t1 * $M0$[2][0] + t2 * $M0$[2][1] + t3 * $M0$[2][2];
+	x = int(floor($F3$ + 0.5)) == 0 ? t4 : abs(t4);
+	y = int(floor($F4$ + 0.5)) == 0 ? t5 : abs(t5);
+	z = int(floor($F5$ + 0.5)) == 0 ? t6 : abs(t6);
+	it.VaryScale = it.VaryScale * $F6$;
+}
+`,
+  make: (P) => {
+  const [Add_X, Add_Y, Add_Z, Rotation_X, Rotation_Y, Rotation_Z, Abs_X, Abs_Y, Abs_Z, Scale] = P;
+  let mb3d_transformifs_m0;
+  mb3d_transformifs_m0 = m3_rot3(Rotation_X, Rotation_Y, Rotation_Z);
+  return {
+    f: [Add_X, Add_Y, Add_Z, Abs_X, Abs_Y, Abs_Z, Scale], m: [mb3d_transformifs_m0],
+    run(S, it) { let { x, y, z, w } = S;
+	let t1 = x * Scale + Add_X;
+	let t2 = y * Scale + Add_Y;
+	let t3 = z * Scale + Add_Z;
+	let t4 = t1 * mb3d_transformifs_m0[0][0] + t2 * mb3d_transformifs_m0[0][1] + t3 * mb3d_transformifs_m0[0][2];
+	let t5 = t1 * mb3d_transformifs_m0[1][0] + t2 * mb3d_transformifs_m0[1][1] + t3 * mb3d_transformifs_m0[1][2];
+	let t6 = t1 * mb3d_transformifs_m0[2][0] + t2 * mb3d_transformifs_m0[2][1] + t3 * mb3d_transformifs_m0[2][2];
+	x = Abs_X == 0 ? t4 : abs(t4);
+	y = Abs_Y == 0 ? t5 : abs(t5);
+	z = Abs_Z == 0 ? t6 : abs(t6);
+	it.VaryScale = it.VaryScale * Scale;
   S.x = x; S.y = y; S.z = z; S.w = w; }
   };
 } }

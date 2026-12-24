@@ -39,7 +39,7 @@ export const T_INDEX = Object.fromEntries(IDS_T.map((id, i) => [id, i + 1]));   
 
 // Formula settings are stored as offsets from the formula's own default, in units of its range (0 = default),
 // so switching formulas, mutation, keyframes and links all treat every formula alike.
-export const NP = 16, NQ = 8;
+export const NP = 16, NQ = 14;
 export const real = (p, s) => { const v = p.def + (s || 0) * p.amp; return p.int ? Math.round(v) : v; };
 export const unit = (p, v) => (v - p.def) / p.amp;
 export const slotValues = (rec, v, pre) => rec.params.map((p, i) => real(p, v[pre + i]));
