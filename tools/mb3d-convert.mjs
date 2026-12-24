@@ -7,7 +7,7 @@ const [root, out = 'formula/mb3d-lib.js', only] = process.argv.slice(2);
 const keep = only ? new Set(JSON.parse(readFileSync(only, 'utf8'))) : null;
 const strip = s => s.replace(/\/\/.*/g, '');
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const word = (s, w, r) => s.replace(new RegExp(`(?<![\\w.])${reEsc(w)}\\b`, 'g'), r);
+const word = (s, w, r) => s.replace(new RegExp(`(?<![\\w.$])${reEsc(w)}\\b`, 'g'), r);
 const list = [], skipped = [];
 
 function functions(src) {              // top-level functions: { type, name, args, body }
@@ -37,6 +37,7 @@ function convert(cat, id) {
     params.push({ n, label, min: lo, max: hi, def: d, int: t !== 'float' || undefined, t }); return '';
   });
   if (/\bvec[234]\b|\bmat4\b|\bout \w+ |\binout float \w+(?=[^)]*\)\s*\{[^]*return \w)|<<|>>|\buint\b|(?<!&)&(?!&)|(?<!\|)\|(?!\|)|floatBits|BitsTo|m3_(bits32|fbits|hi32|lo32|combine|umulhi|udiv|urem|map_)|\bwhile\b|\bswitch\b|\bnHybrid\b|M3_NAN|M3_INF/.test(src)) throw 'needs integer / vector code';
+  let loops = 0; src = src.replace(/for \(;;\)/g, () => { const n = 'lp' + loops++; return `for (int ${n} = 0; ${n} < 64; ${n}++)`; });   // WebGL1 loops need a fixed length
   const fns = functions(src), run = fns.find(f => /_formula$/.test(f.name)), prep = fns.find(f => /_prepare$/.test(f.name));
   const helpers = fns.filter(f => f !== run && f !== prep);
   let top = src; for (const f of [...fns].reverse()) top = top.slice(0, f.start) + top.slice(f.end);
