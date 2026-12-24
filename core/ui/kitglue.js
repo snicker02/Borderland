@@ -86,7 +86,7 @@ export function initKit(o) {
   nameItems(o.panel, sections);
   const file = (F.name || 'organon').toLowerCase();
   const levels = {
-    simple: ['top.undo', 'top.export', 'bar.presets', 'bar.more', 'bar.evolve', 'bar.surprise', 'bar.view'],
+    simple: ['top.undo', 'top.export', 'bar.presets', 'bar.more', 'bar.evolve', 'bar.surprise', ...(B.btn.photo ? ['bar.photo'] : []), 'bar.view'],
     labels: { export: 'Save' },
     save: async (kit) => {
       try { const c = await o.save(); await skSave(c, { ext: 'png', mime: 'image/png' }, file); kit.toast('Saved ' + c.width + ' × ' + c.height); }
@@ -97,6 +97,7 @@ export function initKit(o) {
       { id: 'bar.more', label: 'More like this', group: 'Under the picture', tip: 'Eight variations to pick from', els: [B.btn.more] },
       { id: 'bar.evolve', label: 'Evolve', group: 'Under the picture', tip: 'Change the fractal a little', els: [B.btn.evolve] },
       { id: 'bar.surprise', label: 'Surprise me', group: 'Under the picture', tip: 'A brand-new random fractal', els: [B.btn.surprise] },
+      ...(B.btn.photo ? [{ id: 'bar.photo', label: 'Photo', group: 'Under the picture', tip: 'A close-up photograph of the fractal', els: [B.btn.photo] }] : []),
       { id: 'bar.view', label: 'Reset view', group: 'Under the picture', tip: 'Shows once you have moved', els: [B.btn.view] },
       { id: 'hud', label: 'Render info', group: 'Under the picture', tip: 'Samples and size, in the corner', els: [$('hud')] },
       ...(o.lightsBtn ? [{ id: 'top.lights', label: 'Lights', group: 'Top bar', tip: 'Move the lights with the mouse', els: [o.lightsBtn] }] : []),

@@ -100,7 +100,9 @@ export function sceneUniforms(v, scaleOverride) {
     u_camUp: cam.up,
     u_camForward: cam.forward,
     u_lens: v.lens,
-    u_dof: v.dofStrength,
+    // Photo Look (1.13.0): the lens opening grows with the focus distance, so a close-up blurs like the whole view did.
+    u_dof: v.photo && v.renderMode === 1 ? v.dofStrength * v.focalDist * 0.2 : v.dofStrength,
+    ...photoUniforms(v),
     u_focalDist: v.focalDist,
     u_maxSteps: v.maxSteps,
     u_detail: v.detail,
@@ -185,12 +187,22 @@ export function sceneUniforms(v, scaleOverride) {
 export function specOf(scene, modeOverride) {
   return {
     f: F.spec(scene.__f ?? null),
-    mode: (modeOverride ?? scene.__mode) | 0, mat: !!scene.__mat, xl: !!scene.__xl, rep: !!scene.__rep, dz: !!scene.__dz, es: !!scene.__es, ng: !!F.lean && !(scene.u_groundType | 0),
+    mode: (modeOverride ?? scene.__mode) | 0, mat: !!scene.__mat, xl: !!scene.__xl, rep: !!scene.__rep, dz: !!scene.__dz, es: !!scene.__es, ph: !!scene.__ph && ((modeOverride ?? scene.__mode) | 0) === 1, ng: !!F.lean && !(scene.u_groundType | 0),
   };
 }
 
 export function specKey(sp) {
-  return `${F.specKey(sp.f)}|m${sp.mode}${sp.mat ? '|mat' : ''}${sp.xl ? '|xl' : ''}${sp.rep ? '|rep' : ''}${sp.dz ? '|dz' : ''}${sp.es ? '|es' : ''}${sp.ng ? '|ng' : ''}`;
+  return `${F.specKey(sp.f)}|m${sp.mode}${sp.mat ? '|mat' : ''}${sp.xl ? '|xl' : ''}${sp.rep ? '|rep' : ''}${sp.dz ? '|dz' : ''}${sp.es ? '|es' : ''}${sp.ng ? '|ng' : ''}${sp.ph ? '|ph' : ''}`;
+}
+
+function photoUniforms(v) {
+  const on = !!v.photo && v.renderMode === 1, f = Math.max(v.focalDist || 1, 1e-6);
+  return {
+    __ph: on, __grain: on ? v.phGrain ?? 0 : 0,
+    u_phTop: hexToRgb(v.phTop || '#8fa37a'), u_phBot: hexToRgb(v.phBot || '#1c2418'),
+    u_phBokeh: v.phBokeh ?? 0, u_phDisc: v.phDisc ?? 1, u_phGlow: v.phGlow ?? 0, u_phDeep: Math.max(1e-6, (v.phDeep ?? 0.03) * f),
+    u_phFlesh: hexToRgb(v.phFlesh || '#ffb38a'), u_phSkin: v.phSkin ?? 0, u_phSkinF: 90 / f, u_phWet: v.phWet ?? 0,
+  };
 }
 
 export class Renderer {
@@ -460,7 +472,7 @@ export class Renderer {
   }
 
   // Tone-map an accumulation texture into `dst` (null = canvas).
-  drawDisplay(srcTex, dst, tonemap = 0) {
+  drawDisplay(srcTex, dst, tonemap = 0, grain = 0, off = [0, 0]) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, dst ? dst.fb : null);
     if (dst) gl.viewport(0, 0, dst.w, dst.h);
@@ -468,7 +480,7 @@ export class Renderer {
     gl.useProgram(this.display.prog);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
-    setUniforms(gl, this.display, { u_tex: 0, u_tonemap: tonemap });
+    setUniforms(gl, this.display, { u_tex: 0, u_tonemap: tonemap, u_grain: grain, u_grainOff: off });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
@@ -484,11 +496,11 @@ export class Renderer {
     this.drawn = n * L.w;
     if (from + n < L.h) { L.row = from + n; return false; }
     L.row = 0;
-    L.tonemap = scene.__tonemap | 0;
+    L.tonemap = scene.__tonemap | 0; L.grain = scene.__mode === 1 ? scene.__grain || 0 : 0;
     [L.a, L.b] = [L.b, L.a];
     L.samples++;
     return true;
   }
 
-  presentLive() { this.drawDisplay(this.live.a.tex, null, this.live.tonemap | 0); }
+  presentLive() { this.drawDisplay(this.live.a.tex, null, this.live.tonemap | 0, this.live.grain || 0); }
 }

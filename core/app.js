@@ -20,6 +20,7 @@ const PARAM_DEF = paramDefaults();
 import { rebirth, encodeDiscovery, decodeDiscovery, makeProject, parseProject } from './engine/presets.js';
 import { F, brand } from './engine/formula.js';
 import { wrapPi, clamp } from './engine/vec.js';
+import { photoValues, focusDistance, meter, PHOTO_KEYS } from './engine/photo.js';
 import { Panel } from './ui/panel.js';
 import { MutationGrid, breed } from './ui/mutation.js';
 import { initMobileTabs } from './ui/mobiletabs.js';
@@ -28,7 +29,7 @@ import { setupLights } from './ui/lights.js';
 import { PresetGallery, buildBar } from './ui/simple.js';
 import { proceduralTexture, imageTexture, TEX_KEYS } from './engine/textures.js';
 
-export const ENGINE_VERSION = '1.12.0';
+export const ENGINE_VERSION = '1.13.0';
 export const VERSION = F.version;
 const BRAND = brand();
 const FILE = BRAND.filePrefix;
@@ -207,6 +208,49 @@ state.onChange(id => {
 });
 rebuildTimeline();
 
+// ── Photo Look (1.13.0) ──────────────────────────────────────────────────────
+// One press: path traced, moved in close, lit from the side, focused, with a soft backdrop (engine/photo.js). It
+// stays on when you pick another preset or a new fractal; a second press puts the earlier view and look back.
+const photoOn = () => !!state.values.photo && state.values.renderMode === 1;
+const photoAspect = () => { const [w, h] = stageSize(); return Math.max(0.45, Math.min(2.4, w / h)); };
+let beforePhoto = null, focusPoint = null, metering = false;
+function enterPhoto(remember = true) {
+  if (remember) beforePhoto = Object.fromEntries([...PHOTO_KEYS, ...VIEW_KEYS].map(k => [k, state.values[k]]));
+  focusPoint = null; metering = true;
+  state.setMany(photoValues(state.values, { aspect: photoAspect() }));
+}
+function leavePhoto() {
+  state.setMany(beforePhoto || { ...Object.fromEntries(PHOTO_KEYS.map(k => [k, PARAM_DEF[k]])), dist: PARAM_DEF.dist, targetX: 0, targetY: 0, targetZ: 0 });
+  beforePhoto = null; focusPoint = null;
+}
+function togglePhoto() {
+  if (seq.playing) seq.stop();
+  pushHistory();
+  if (photoOn()) { leavePhoto(); toast('Photo off'); } else { enterPhoto(); toast(`Photo: it clears up while you hold still. ${matchMedia('(pointer: coarse)').matches ? 'Double-tap' : 'Double-click'} to focus`, 3500); }
+  setHome();
+}
+// A new scene arrived while Photo was on: photograph that one.
+function rephoto(was) { if (was && !photoOn()) enterPhoto(); else if (!was && photoOn()) beforePhoto = null; }
+const syncPhotoBtn = () => { const b = simpleBar && simpleBar.btn.photo; if (b) { b.setAttribute('aria-pressed', String(photoOn())); b.classList.toggle('on', photoOn()); } };
+// The focus follows the subject: the point you double-clicked, or what the middle of the view shows.
+let focusSig = -1;
+function followFocus() {
+  if (!photoOn() || !state.values.phAuto || seq.playing || recorder || focusSig === state.version) return;
+  const v = state.values, eye = cameraBasis(v).eye;
+  const t = focusPoint ? Math.hypot(...focusPoint.map((x, i) => x - eye[i])) : focusDistance(v, photoAspect());
+  if (t > 0 && Math.abs(t - v.focalDist) > 0.004 * t) state.set('focalDist', t, 'auto');
+  focusSig = state.version;
+}
+// The exposure is measured once per new photo, from its first few samples.
+function meterPhoto() {
+  if (!metering || !photoOn() || recorder || renderer.live.samples < 6) return;
+  metering = false;
+  const gl = renderer.gl, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const k = meter(px); if (Math.abs(k - 1) > 0.08) state.set('brightness', state.values.brightness * k, 'auto');
+}
+const photoSamples = (v, n) => v.photo && v.renderMode === 1 ? Math.max(n, 128) : n;   // lens blur and soft light need more
+
 // ── View / style extras ──────────────────────────────────────────────────────
 const resetViewBtn = el('button', 'action-btn', 'Reset View');
 resetViewBtn.addEventListener('click', () => {
@@ -242,6 +286,7 @@ function applyPreset(key, fresh = false) {
   const b = BIOMES[key];
   if (!b) return;
   presetSel.value = key;
+  const wasPhoto = state.values.photo && state.values.renderMode === 1;
   pushHistory();
   // Colouring controls added after a preset was written would otherwise keep
   // whatever the previous scene had (e.g. fold-count stripes leaking into a
@@ -249,6 +294,7 @@ function applyPreset(key, fresh = false) {
   // The ground is staging and is left as you set it.
   state.setMany({ ...(fresh ? FRESH : {}), ...PRESET_RESET, ...b.v });
   if (b.env) applyEnv(proceduralEnv(b.env), b.v.envMode || 2); // the sky the scene was made with
+  rephoto(wasPhoto);
   setHome();
   toast(`Preset: ${b.label}`);
 }
@@ -674,8 +720,11 @@ simpleBar = buildBar($('stage'), {
   more: () => openGrid(true),
   evolve: () => evolveBtn.click(),
   surprise: () => rebirthBtn.click(),
+  photo: () => togglePhoto(),
   view: () => { pushHistory(); state.setMany(viewHome); toast('View reset'); },
 });
+state.onChange(id => { if (id === 'photo' || id === 'renderMode') syncPhotoBtn(); });
+syncPhotoBtn();
 $('footRight').append(copyBtn, row(loadBtn, resetAllBtn), row(saveProjBtn, openProjBtn));
 // Phones: panel sections become tabs under the viewer (after the footers exist).
 // With snicker-kit (the shared snicker02 desktop controls, loaded by the app's index.html) the groups become its
@@ -702,8 +751,11 @@ evolveBtn.addEventListener('click', () => {
 });
 rebirthBtn.addEventListener('click', () => {
   pushHistory();
+  const wasPhoto = photoOn();
+  if (wasPhoto) leavePhoto();   // find the new fractal from the normal distance, then move in
   const r = rebirth(state.values);
   state.setMany(r.values);
+  rephoto(wasPhoto);
   setHome();
   toast(`Rebirth · ${Math.round(r.score.hitFrac * 100)}% surface in view`);
 });
@@ -890,7 +942,7 @@ $('saveRes').addEventListener('change', syncRecInfo);
 new ResizeObserver(() => syncRecInfo()).observe(canvas);
 
 function renderStill(v, W, H) {
-  const label = `Rendering ${W}×${H} · ${Math.min(v.exportSamples, renderer.sampleCap)} spp`;
+  const label = `Rendering ${W}×${H} · ${Math.min(photoSamples(v, v.exportSamples), renderer.sampleCap)} spp`;
   showProgress(label);
   let t0 = 0, p0 = 0;
   const left = p => {   // time left, once there is enough to go by
@@ -899,7 +951,7 @@ function renderStill(v, W, H) {
     const s = (now - t0) / (p - p0) * (1 - p) / 1000;
     return s < 60 ? ` · ${Math.max(5, Math.ceil(s / 5) * 5)} s left` : ` · ${Math.ceil(s / 60)} min left`;
   };
-  return renderImage(renderer, sceneUniforms(v, effectiveScale(v, performance.now())), W, H, v.exportSamples, {
+  return renderImage(renderer, sceneUniforms(v, effectiveScale(v, performance.now())), W, H, photoSamples(v, v.exportSamples), {
     onProgress: p => { $('progressLabel').textContent = label + left(p); setProgress(p); },
     onCompile: () => { $('progressLabel').textContent = 'Building the shader…'; },
     isCancelled: () => cancelRequested,
@@ -1211,6 +1263,7 @@ function autofocusAt(px, py) {
   const v = state.values;
   const t = probePixel(v, px, py, canvas.clientWidth, canvas.clientHeight);
   if (t < 0) { toast('No surface there'); return; }
+  if (photoOn()) { const cam = cameraBasis(v), rd = pixelRay(cam, v.lens, px, canvas.clientHeight - py, canvas.clientWidth, canvas.clientHeight); focusPoint = cam.eye.map((x, i) => x + rd[i] * t); }
   state.set('focalDist', t);
   toast(`Focus ${t.toFixed(3)}` + (v.dofStrength > 0 ? '' : ' · raise Depth Focus to see it'));
 }
@@ -1397,7 +1450,8 @@ function frame(now) {
     let ptReady = false;
     try { ptReady = !!renderer.program(scene, 1); } catch { /* reported by stepLive below */ ptReady = true; }
     previewing = now - lastChange < 180 || !ptReady;
-    if (previewing) { scene.__mode = 0; scene.__tonemap = v.tonemap; }
+    if (now - lastChange > 110) followFocus();
+    if (previewing) { scene.__mode = 0; scene.__tonemap = v.tonemap; if (v.photo) scene.u_dof = 0; }
   }
   const sig = baseSig + (previewing ? '|preview' : '');
   if (sig !== lastSig) { renderer.resetLive(); lastSig = sig; }
@@ -1405,10 +1459,11 @@ function frame(now) {
   try {
     renderer.drawn = 0;
     const t0 = performance.now();
-    const drew = renderer.stepLive(scene, previewing ? 1 : v.maxSamples, paced ? pace.px : 0);
+    const drew = renderer.stepLive(scene, previewing ? 1 : liveCap(v), paced ? pace.px : 0);
     pace.used = renderer.drawn;
     // The recorder only sees frames that are drawn: keep presenting while recording.
     if (drew || recorder) renderer.presentLive();
+    if (drew && metering && !previewing) meterPhoto();
     if (paced && pace.used) paceTick(t0);
   } catch (e) {
     console.error(e);
@@ -1431,7 +1486,7 @@ function frame(now) {
   if (now - hudTimer > 200) {
     hudTimer = now;
     if (!recorder) syncRecInfo(); // keeps the Record summary true to keys / layout
-    const cap = Math.min(v.maxSamples, renderer.sampleCap);
+    const cap = Math.min(liveCap(v), renderer.sampleCap);
     const recTag = recorder ? (recSeq ? `● REC ${Math.min(seq.time, recSeq.dur).toFixed(1)}/${recSeq.dur.toFixed(1)} s · ` : '● REC · ') : '';
     const modeTag = v.renderMode === 1 ? (previewing ? 'PT preview · ' : 'path traced · ') : v.renderMode === 2 ? 'volume · ' : '';
     $('hud').textContent = recTag + (renderer.isCompiling() ? 'compiling shader… · ' : '') + modeTag + `${renderer.live.samples}/${cap} spp · ${lw}×${lh}`;
@@ -1445,6 +1500,7 @@ function frame(now) {
     }
   }
 }
+function liveCap(v) { return photoOn() ? Math.max(v.maxSamples, 256) : v.maxSamples; }
 requestAnimationFrame(frame);
 
 // ── Shared image shelf (snicker02.github.io/shared/bridge.js) ──────────────
@@ -1462,4 +1518,4 @@ if (window.SnickerShelf) {
 }
 
 // Debug / test hook.
-window.__organon = window[BRAND.globalName] = { state, seq, renderer, VERSION, ENGINE_VERSION, mutGrid, gallery, applyPreset, formula: F };
+window.__organon = window[BRAND.globalName] = { state, seq, renderer, VERSION, ENGINE_VERSION, mutGrid, gallery, applyPreset, togglePhoto, formula: F };

@@ -8,6 +8,8 @@ import { source, spec, specKey } from '../formula/glsl.js';
 import { encodeDiscovery, decodeDiscovery, evolve } from '../core/engine/presets.js';
 import { makeDE, march } from '../core/engine/de.js';
 import { cameraBasis, pixelRay } from '../core/engine/camera.js';
+import { photoValues, focusDistance, meter, PHOTO_KEYS } from '../core/engine/photo.js';
+import { sceneUniforms, specOf, specKey as progKey } from '../core/engine/renderer.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('  FAIL', m); } }, D = defaults(), rnd = () => Math.random() * 5 - 2.5;
 
 const gids = new Set(GROUPS.map(g => g.id));
@@ -47,4 +49,11 @@ console.log(`overshoot: ${off} of ${rays} rays (${(100 * off / rays).toFixed(1)}
   const v = { ...D, mapType: 3, bWidth: 1.03, warpAmt: 0.89, warpFreq: 10, bSafe: 0.54, bound: 2.37, s1F: 50, s2F: 2, iterations: 16, rotX: 0.22, rotY: -0.77, dist: 3.29287, targetX: -0.8295727, targetY: -0.001136399, targetZ: 0.1888998 }, m = makeDE(v), cam = cameraBasis(v); let bad = 0, n = 0;
   for (let y = 0; y < 12; y++) for (let x = 0; x < 18; x++) { const rd = pixelRay(cam, v.lens, x + 0.5, y + 0.5, 18, 12), a = march(m, cam.eye, rd, { ...v, maxSteps: 3000 }), b = march(m, cam.eye, rd, { ...v, stepFactor: 0.1, maxSteps: 20000 }); if (a < 0 && b < 0) continue; n++; if (a < 0 || b < 0 || a - b > 0.02 * b) bad++; }
   console.log(`warped gyroid view: ${bad} of ${n} rays wrong`); ok(bad <= n * 0.05, 'warped gyroid view is solid'); }
+// Photo Look: every value it sets is a real setting and one it can put back; the camera stays outside, with the subject in focus
+{ const VIEW = ['dist', 'targetX', 'targetY', 'targetZ'];
+  for (const k of ['sponge', 'bulbReef', 'geode', 'trinity', 'twins']) { const v = { ...D, ...PRESETS[k].v }, o = photoValues(v), w = { ...v, ...o };
+    for (const id in o) { ok(PARAM_BY_ID.has(id) && coerce(PARAM_BY_ID.get(id), o[id]) === o[id], `photo ${k}: ${id} = ${o[id]}`); ok(PHOTO_KEYS.includes(id) || VIEW.includes(id), `photo restores ${id}`); }
+    ok(makeDE(w)(cameraBasis(w).eye).d > 0.02, `photo ${k}: camera is clear`); ok(o.dist < v.dist, `photo ${k}: moves in`); ok(focusDistance(w) > 0 && Math.abs(focusDistance(w) - w.focalDist) < 1e-6, `photo ${k}: in focus`);
+    ok(progKey(specOf(sceneUniforms(w))).endsWith('|ph') && !progKey(specOf(sceneUniforms(w), 0)).includes('|ph') && !progKey(specOf(sceneUniforms(v))).includes('|ph'), 'photo code only in photo programs'); }
+  const flat = x => new Uint8Array(40000).fill(x); ok(meter(flat(40)) > 1.5 && meter(flat(250)) < 0.7 && Math.abs(meter(flat(194)) - 1) < 0.1, 'light meter'); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
