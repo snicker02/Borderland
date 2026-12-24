@@ -552,6 +552,9 @@ uniform vec2 u_lShadow;  // Light 2 / 3 cast shadows
 
 vec3 xLightPos(int i) { return i == 0 ? u_l2Pos : u_l3Pos; }
 vec3 xLightCol(int i) { return i == 0 ? u_l2Col : u_l3Col; }
+#ifdef ONE_MAP
+vec2 g_xsh;   // their shadows, found by the main loop
+#endif
 
 // Diffuse + specular from the extra lights at a surface point.
 vec3 extraLights(vec3 p, vec3 n, vec3 rd, float eN, vec3 diffAlb, vec3 specCol, float shin, bool allowShadow) {
@@ -564,7 +567,11 @@ vec3 extraLights(vec3 p, vec3 n, vec3 rd, float eN, vec3 diffAlb, vec3 specCol, 
     float diff = max(dot(n, L), 0.0);
     if (diff <= 0.0) continue;
     float sh = 1.0;
+#ifdef ONE_MAP
+    sh = i == 0 ? g_xsh.x : g_xsh.y;
+#else
     if (allowShadow && (i == 0 ? u_lShadow.x : u_lShadow.y) > 0.5) sh = softShadow(p + n * eN * 2.0, L, min(ld, 20.0), u_shadowSoft, eN);
+#endif
     float spec = pow(max(dot(reflect(rd, n), L), 0.0), shin);
     sum += xLightCol(i) * (diffAlb * diff + specCol * spec) * sh;
   }
@@ -940,6 +947,9 @@ void main() {
   float w1 = 1.0, st = 0.0, m_eN = 0.0, m_occ = 0.0, m_sh = 1.0;
   vec3 m_P = vec3(0.0), m_n = vec3(0.0), m_L = vec3(0.0), kv = vec3(0.0);
   float m_ld = 0.0, m_lo = 0.0, m_hi = -1.0;
+#ifdef HAS_XLIGHTS
+  int m_li = 0; vec3 m_shs = vec3(1.0);   // light whose shadow ray is running; shadows of lights 1 to 3
+#endif
   for (int i = 0; i < MARCH_MAX + 300; i++) {
     vec3 q = ro + rd * t;
     float h = 0.0;
@@ -952,9 +962,15 @@ void main() {
     } else if (ph == 3) q = m_P + m_n * m_eN * 2.0 + m_L * st;
     float tr1;
     float d = map(q, tr1), dc = clearance(d);
+    bool lightDone = false;
     if (ph == 0) {
       trap = tr1;
-      if (u_volumetric > 0.0) { vec3 dl = u_lightPos - q; vol += min(d, 0.08) * u_volumetric / (1.0 + dot(dl, dl) * 2.0); }
+      if (u_volumetric > 0.0) { vec3 dl = u_lightPos - q; vol += min(d, 0.08) * u_volumetric / (1.0 + dot(dl, dl) * 2.0);
+#ifdef HAS_XLIGHTS
+        vec3 d2 = u_l2Pos - q, d3 = u_l3Pos - q;
+        xvol += (u_lOn.x * u_l2Col / (1.0 + dot(d2, d2) * 2.0) + u_lOn.y * u_l3Col / (1.0 + dot(d3, d3) * 2.0)) * min(d, 0.08) * u_volumetric;
+#endif
+      }
       float e = eps0 * (1.0 + t * 0.1);
 #ifdef HIT_PIX
       e = max(e, t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y)));
@@ -986,15 +1002,30 @@ void main() {
       m_occ += (h - dc) / h * w1; w1 *= 0.6; k++;
       if (k == 5) { k = 0; ph = 3; }
     } else {
-      if (dc < m_eN) { m_sh = 0.0; break; }
-      m_sh = min(m_sh, u_shadowSoft * dc / st);
-      st += clamp(d, m_eN * 2.0, 0.3); k++;
-      if (k >= SHADOW_STEPS) break;
+      if (dc < m_eN) { m_sh = 0.0; lightDone = true; }
+      else {
+        m_sh = min(m_sh, u_shadowSoft * dc / st);
+        st += clamp(d, m_eN * 2.0, 0.3); k++;
+        if (k >= SHADOW_STEPS) lightDone = true;
+      }
     }
     if (ph == 3) {
-      if (!u_shadows || dot(m_n, m_L) <= 0.0 || st > m_ld) break;
+      if (!u_shadows || dot(m_n, m_L) <= 0.0 || st > m_ld) lightDone = true;
 #if defined(HAS_BOUND) && !defined(HAS_REP)
-      if (leftBound(u_objInv * (m_P + m_L * st - u_objPos) / u_objScale, u_objInv * m_L)) break;
+      if (leftBound(u_objInv * (m_P + m_L * st - u_objPos) / u_objScale, u_objInv * m_L)) lightDone = true;
+#endif
+#ifdef HAS_XLIGHTS
+      if (lightDone) {   // on to the next light that casts shadows
+        if (m_li == 0) m_shs.x = m_sh; else if (m_li == 1) m_shs.y = m_sh; else m_shs.z = m_sh;
+        m_li++;
+        if (m_li == 1 && u_lOn.x * u_lShadow.x < 0.5) m_li = 2;
+        if (m_li == 2 && u_lOn.y * u_lShadow.y < 0.5) m_li = 3;
+        if (!u_shadows || m_li > 2) break;
+        m_L = xLightPos(m_li - 1) - m_P; m_ld = length(m_L); m_L /= m_ld; m_ld = min(m_ld, 20.0);
+        st = m_eN * 8.0; k = 0; m_sh = 1.0;
+      }
+#else
+      if (lightDone) break;
 #endif
     }
   }
@@ -1132,7 +1163,9 @@ void main() {
     ao = max(ao, 0.0);
 
     float sh = 1.0;
-#ifdef ONE_MAP
+#if defined(ONE_MAP) && defined(HAS_XLIGHTS)
+    sh = m_shs.x; g_xsh = m_shs.yz;
+#elif defined(ONE_MAP)
     sh = m_sh;
 #else
     if (u_shadows && diff > 0.0) sh = softShadow(p + n * eN * 2.0, lightDir, min(lightDist, 20.0), u_shadowSoft, eN);
@@ -1297,7 +1330,8 @@ void main() {
   vec3 acc = vec3(0.0), thr = vec3(1.0), lightCol = toLin(u_lightColor) * u_ptSun;
   float tPrimary = -1.0, eps0 = 0.0003 / u_detail;
   float metal = u_ptMetal, rough = u_ptRough;
-  int ph = 0, k = 0, b = 0, steps = 0;   // ph: 0 march, 1 normal, 2 shadow ray, 3 next bounce
+  int ph = 0, k = 0, b = 0, steps = 0, li = 0;   // ph: 0 march, 1 normal, 2 shadow ray to light li, 3 next bounce, 4 next light
+  bool noShadow = false; vec3 lCol = lightCol;
   float t = 0.0, m_lo = 0.0, m_hi = -1.0, trap = 0.0, eN = 0.0, st = 0.0, ld = 0.0, ndl = 0.0;
   vec3 p = vec3(0.0), n = vec3(0.0), kv = vec3(0.0), l = vec3(0.0), albedo = vec3(0.0), fres = vec3(0.0);
   for (int i = 0; i < 9000; i++) {
@@ -1350,17 +1384,14 @@ void main() {
         if (dot(n, rd) > 0.0) n = -n;
         vec3 F0 = mix(vec3(0.04), albedo, metal);
         fres = F0 + (1.0 - F0) * pow(1.0 - max(dot(n, -rd), 0.0), 5.0);
-        // Next-event estimation: one shadow ray to a random point on the light sphere.
-        vec3 toL = u_lightPos + randomSphere() * u_ptLightSize - p;
-        ld = length(toL); l = toL / ld; ndl = dot(n, l);
-        st = eN * 8.0; steps = 0; ph = ndl > 0.0 ? 2 : 3;
+        li = 0; ph = 4;
       }
     } else {
       steps++;
-      if (dc < eN) ph = 3;
+      if (dc < eN && !noShadow) { li++; ph = 4; }
       else {
         st += marchStep(d) * (b > 0 ? 1.6 : 1.0);
-        bool lit = st > ld || steps >= u_maxSteps;
+        bool lit = noShadow || st > ld || steps >= u_maxSteps;
 #if defined(HAS_BOUND) && !defined(HAS_REP)
         lit = lit || leftBound(u_objInv * (p + l * st - u_objPos) / u_objScale, u_objInv * l);
 #endif
@@ -1368,10 +1399,33 @@ void main() {
           float shin = 2.0 / max(rough * rough, 0.002);
           vec3 diffW = albedo * (1.0 - metal) * (1.0 - fres);
           vec3 specW = fres * pow(max(dot(reflect(rd, n), l), 0.0), shin) * (shin + 2.0) * 0.125;
-          acc += thr * (diffW + specW) * ndl * lightCol;
-          ph = 3;
+          acc += thr * (diffW + specW) * ndl * lCol;
+          li++; ph = 4;
         }
       }
+    }
+    if (ph == 4) {   // next-event estimation: one shadow ray to a random point on each light's sphere
+      ph = 3;
+#ifdef HAS_XLIGHTS
+      for (int a = 0; a < 3; a++) {
+        if (ph != 3 || li > 2) break;
+        if (li == 0 || (li == 1 ? u_lOn.x : u_lOn.y) > 0.5) {
+          vec3 toL = (li == 0 ? u_lightPos : xLightPos(li - 1)) + randomSphere() * u_ptLightSize - p;
+          ld = length(toL); l = toL / ld; ndl = dot(n, l);
+          noShadow = li > 0 && (li == 1 ? u_lShadow.x : u_lShadow.y) < 0.5;
+          lCol = li == 0 ? lightCol : toLin(xLightCol(li - 1)) * u_ptSun;
+          if (ndl > 0.0) ph = 2;
+        }
+        if (ph == 3) li++;
+      }
+#else
+      if (li == 0) {
+        vec3 toL = u_lightPos + randomSphere() * u_ptLightSize - p;
+        ld = length(toL); l = toL / ld; ndl = dot(n, l);
+        if (ndl > 0.0) ph = 2;
+      }
+#endif
+      st = eN * 8.0; steps = 0;
     }
     if (ph == 3) {   // choose the next bounce lobe
       if (++b > u_ptBounces) break;
@@ -1644,7 +1698,7 @@ export function fractalFrag(spec = {}, opts = {}) {
     + (o.dz ? '#define DEEP_ZOOM\n' : '')
     + (o.es ? '#define HAS_EXPSM\n' : '')
     + (o.ng ? '#define NO_GROUND\n' : '')
-    + (o.ng && !o.mat && !o.xl && !o.dz && (o.mode | 0) < 2 ? '#define ONE_MAP\n' : '');
+    + (o.ng && !o.mat && !o.dz && (o.mode | 0) < 2 ? '#define ONE_MAP\n' : '');
   return head + PRELUDE + '// ── formula ──\n' + F.glsl.uniforms + '\n' + COMMON + CORE_GLOBALS + F.glsl.source(f) + TAIL;
 }
 
