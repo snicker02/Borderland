@@ -117,7 +117,7 @@ export function localDE(v) {
     const it = size.map(mk), itT = mk(1);
     let trap = 1e10, r2 = z[0] * z[0] + z[1] * z[1] + z[2] * z[2];
     const far = 0.7 * sqrt(r2) / dz;
-    let gs = 1e9; const slope = [];
+    let gs = 1e9, gk = 1e9; const slope = [];
     if (inB && s.mix === 1) {   // walls between strata (see glsl.js)
       const e = 0.01 * width(v), W3 = [0, 1, 2].map(k => { const q = [...p]; q[k] += e; return wOf(q); });
       for (let i = 0, a = 0, b = [0, 0, 0]; i < n - 1; i++) { a += w[i]; b = b.map((x, k) => x + W3[k][i]); slope.push(max(hypot(...b.map(x => x - a)) / e, 1e-4)); }
@@ -131,11 +131,11 @@ export function localDE(v) {
       if (!inB) { const k = w.findIndex(x => x > 0.5); dz = terr(k, z, dz, d0, j, it[k]).dz; }
       else if (s.mix === 1) {
         const t = (j + 0.5) * 0.61803399, pick = t - floor(t); let acc = 0;
-        for (let i = 0, a = 0; i < n - 1; i++) { a += w[i]; gs = min(gs, abs(pick - a) / slope[i]); }
+        for (let i = 0, a = 0; i < n - 1; i++) { a += w[i]; gk = min(gk, abs(pick - a)); gs = min(gs, abs(pick - a) / slope[i]); }
         for (let i = 0; i < n; i++) { acc += w[i]; if (w[i] > 0 && (i === n - 1 || pick < acc)) { dz = terr(i, z, dz, d0, j, it[i]).dz; break; } }
       } else {
         const Z = [], acc = [0, 0, 0]; let Ma = ms(M, 0);
-        for (let i = 0; i < n; i++) { const y = [...z]; Z.push(y); if (w[i] > 0) { let m = terr(i, y, dz, d0, j, it[i], true, M, C0).M; const a = hypot(...y); if (a > 8) { for (let k = 0; k < 3; k++) y[k] *= 8 / a; m = ms(m, 8 / a); } Ma = ma(Ma, m, w[i]); for (let k = 0; k < 3; k++) acc[k] += w[i] * y[k]; } }
+        for (let i = 0; i < n; i++) { const y = [...z]; Z.push(y); if (w[i] > 0) { let m = terr(i, y, dz, d0, j, it[i], true, M, C0).M; const a = hypot(...y); if (a > 1e6) { for (let k = 0; k < 3; k++) y[k] *= 1e6 / a; m = ms(m, 1e6 / a); } Ma = ma(Ma, m, w[i]); for (let k = 0; k < 3; k++) acc[k] += w[i] * y[k]; } }
         for (let i = 0; i < n; i++) if (w[i] > 0) Ma = ma(Ma, outer(Z[i].map((x, k) => x - acc[k]), g[i]));
         M = Ma; z = acc; const ra = hypot(...z); if (ra > 3) dn = max(dn, (ra - 3) / maxStretch(M));
       }
@@ -148,7 +148,7 @@ export function localDE(v) {
     if (blend) dz = maxStretch(M) * (0.7 + 0.5 * v.bSafe);
     const r = min(sqrt(r2), 1e15), lin = (r - 2) / dz, lg = r < 2 ? lin : 0.5 * r * Math.log(r) / dz, d0_ = lin + (min(lg, far) - lin) * L;
     let d = blend ? max(d0_, min(dn, 1)) : d0_, safe = 1; for (let i = 0; i < n; i++) if (w[i] > 0) safe = min(safe, FORMULAS[s.f[i]].safe * (s.t[i] ? TRANSFORMS[s.t[i] - 1].safe : 1));
-    if (s.bt && border > 0) safe *= 1 + (TRANSFORMS[s.bt - 1].safe - 1) * min(1, v.btAmt * 2); if (d > 0) d *= safe * (v.guardOn ? v.guard ?? 1 : 1); if (blend) d = min(d, cap);; if (n > 1 && !inB) d = min(d, gap + 0.01 * width(v) + 0.0006); if (s.mix === 1 && inB) d = min(d, 0.8 * gs + 0.002 * width(v) + 0.0006); d = max(d, o);
+    if (s.bt && border > 0) safe *= 1 + (TRANSFORMS[s.bt - 1].safe - 1) * min(1, v.btAmt * 2); if (d > 0) d *= safe * (v.guardOn ? v.guard ?? 1 : 1); if (blend) d = min(d, cap);; if (n > 1 && !inB) d = min(d, gap + 0.01 * width(v) + 0.0006); if (s.mix === 1 && inB) d = min(d, 0.8 * max(min(gs, cap - 0.0006), gk * (cap - 0.0006) / (0.36 * (n - 1))) + 0.002 * width(v) + 0.0006); d = max(d, o);
     return { d: Number.isNaN(d) ? 1e-3 : d, trap, border };
   };
   map.weights = wOf;

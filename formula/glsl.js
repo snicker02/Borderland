@@ -146,9 +146,9 @@ ${L.map((k, i) => `  z += w.${cs[i]} * p${k};`).join('\n')}
 ${blend ? `  // In a border the weights themselves change from point to point, and bounding that worst-case at every iteration
   // compounds until the distance is 100× too short: rays then stop at the edge of the border, on a shell that is not
   // there. So the derivative M = dz/dp is carried exactly: M' = Σ wᵢ·Jᵢ·M + Σ (zᵢ − z')⊗∇wᵢ, and its norm is used.
-  // A bulb sends an escaped point to thousands; even a 0.01% share of that would swamp the blend at the border's edge
-  // and put a false zero there. So an escaped value counts as ESC at most.
-  const float ESC = 8.0; float dn = -1e9;
+  // Escaped values stay as they are: capping them low (8 in 1.4.0) keeps only their direction, and the shape turns into
+  // rods and slabs with sliced ends. ESC is only there to keep high powers inside float32.
+  const float ESC = 1e6; float dn = -1e9;
   float cap = 0.12 * u_bWidth / (${map === 3 ? Math.max(1, 1.6 * (n - 1)).toFixed(1) : '1.0'} * (1.0 + u_warpAmt * u_warpFreq)) + 0.0006;   // the weights curve within a border: cross it in several steps
   mat3 M = mat3(1.0); vec4 gx = vec4(0.0), gy = vec4(0.0), gz = vec4(0.0); vec3 gb = vec3(0.0);
   if (inB) {
@@ -167,7 +167,9 @@ ${B ? '  M3It itT = itA; itT.J1 = c.x; itT.J2 = c.y; itT.J3 = c.z;\n' : ''}  tra
 ${strata ? `  // Strata: which formula runs at iteration i flips where a running sum of the weights crosses that iteration's pick.
   // Each flip is a wall in space with different geometry behind it that this point's distance knows nothing about.
   // gs = distance to the nearest wall among the iterations this orbit used; the step may not pass it.
-  float gs = 1e9; vec4 slope = vec4(1e-4);
+  // The local slope says where the walls are only nearby (the weights can be flat here and steep further on), so a step
+  // is at most the reach, unless even the steepest possible slope (gk) keeps every wall further away.
+  float gs = 1e9, gk = 1e9, reach = 0.12 * u_bWidth / (${map === 3 ? Math.max(1, 1.6 * (n - 1)).toFixed(1) : '1.0'} * (1.0 + u_warpAmt * u_warpFreq)); vec4 slope = vec4(1e-4);
   if (inB) {
     float e = 0.01 * u_bWidth; vec4 c0 = runSum(w), cx = runSum(terrWeights(p + vec3(e, 0.0, 0.0))) - c0, cy = runSum(terrWeights(p + vec3(0.0, e, 0.0))) - c0, cz = runSum(terrWeights(p + vec3(0.0, 0.0, e))) - c0;
     slope = max(sqrt(cx * cx + cy * cy + cz * cz) / e, vec4(1e-4));
@@ -186,7 +188,7 @@ ${blend ? '      M = M * (1.0 - a) + (J * M) * a + outer(y - z, gb * u_btAmt.x);
     }
 ` : ''}${strata ? `    if (inB) {
       float pick = fract((fi + 0.5) * 0.61803399), acc = 0.0; bool done = false;
-${L.map((k, i) => `      acc += w.${cs[i]};${i < n - 1 ? ` gs = min(gs, abs(pick - acc) / slope.${cs[i]});` : ''} if (!done && w.${cs[i]} > 0.0 && ${i === n - 1 ? 'true' : 'pick < acc'}) { terr${k}(z, dz, d0, fi, false, M, C0, it${k}); done = true; }`).join('\n')}
+${L.map((k, i) => `      acc += w.${cs[i]};${i < n - 1 ? ` gk = min(gk, abs(pick - acc)); gs = min(gs, abs(pick - acc) / slope.${cs[i]});` : ''} if (!done && w.${cs[i]} > 0.0 && ${i === n - 1 ? 'true' : 'pick < acc'}) { terr${k}(z, dz, d0, fi, false, M, C0, it${k}); done = true; }`).join('\n')}
     } else {
 ${L.map((k, i) => `      if (w.${cs[i]} > 0.5) terr${k}(z, dz, d0, fi, false, M, C0, it${k});`).join('\n')}
     }` : `    vec3 acc = vec3(0.0); float ad = 0.0; ${blend ? 'mat3 Ma = mat3(0.0);' : ''}
@@ -225,7 +227,7 @@ ${B && B.safe < 1 ? `  if (border > 0.0) safe *= mix(1.0, ${B.safe.toFixed(4)}, 
 ${blend ? '  if (inB) d = max(d, min(dn, 1.0));\n' : ''}  g_raw = max(d, o);
   if (d > 0.0) d *= safe * u_guard;
 ${blend ? '  if (inB) d = min(d, cap);\n' : ''}
-${n > 1 ? '  if (!inB) d = min(d, gap + 0.01 * u_bWidth + 0.0006);   // the border ahead has a geometry of its own: do not jump into it\n' : ''}${strata ? '  if (inB) d = min(d, 0.8 * gs + 0.002 * u_bWidth + 0.0006);\n' : ''}  d = max(d, o);
+${n > 1 ? '  if (!inB) d = min(d, gap + 0.01 * u_bWidth + 0.0006);   // the border ahead has a geometry of its own: do not jump into it\n' : ''}${strata ? `  if (inB) d = min(d, 0.8 * max(min(gs, reach), gk * reach * ${(1/(0.36*(n-1))).toFixed(3)}) + 0.002 * u_bWidth + 0.0006);\n` : ''}  d = max(d, o);
   return d == d ? d : 1e-3;   // a formula that divides by zero gives NaN: step past it
 }
 `;

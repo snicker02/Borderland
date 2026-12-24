@@ -39,4 +39,8 @@ console.log(`overshoot: ${off} of ${rays} rays (${(100 * off / rays).toFixed(1)}
   const g = guardFor(u).factor; let bad = 0, n = 0;
   for (const rotX of [-0.6, -0.4668147, -0.33, -0.2, 0.4, 2]) { const v = { ...u, rotX, guard: g }, map = makeDE(v), cam = cameraBasis(v); for (let j = 0; j < 10; j++) for (let i = 0; i < 16; i++) { const rd = pixelRay(cam, v.lens, i + 0.5, (j + 0.5) * 0.9, 16, 9), a = march(map, cam.eye, rd, v), b = march(map, cam.eye, rd, { ...v, stepFactor: 0.07, maxSteps: 9000 }); if (b < 0 || !solid(map, cam.eye, rd, b)) continue; n++; if (a < 0 || a - b > 0.02 * b) bad++; } }
   console.log(`strata scene: ${bad} of ${n} rays cut, guard ${g}`); ok(bad <= n * 0.005, 'strata scene has no cuts'); }
+{ // Presets moved onto other territory maps, in Strata: the weights can be flat at the camera and steep further in
+  let bad = 0, n = 0; for (const [k, mapType] of [['strata', 1], ['strata', 4], ['delta', 2], ['kaleido', 3]]) { const v = { ...defaults(), ...PRESETS[k].v, mapType, mix: 1, detail: 1 }, m = makeDE(v), cam = cameraBasis(v);
+    for (let y = 0; y < 7; y++) for (let x = 0; x < 12; x++) { const rd = pixelRay(cam, v.lens, x + 0.5, y + 0.5, 12, 7), a = march(m, cam.eye, rd, v), b = march(m, cam.eye, rd, { ...v, stepFactor: 0.07, maxSteps: 12000 }); if (a < 0 && b < 0) continue; n++; if (a < 0 || b < 0 || a - b > 0.02 * b) bad++; } }
+  console.log(`strata on other maps: ${bad} of ${n} rays wrong`); ok(bad <= n * 0.03, 'strata holds on other maps'); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
