@@ -56,7 +56,7 @@ export const FORMULA_PARAMS = [
   { id: 'iterations', label: 'Iterations', type: 'range', group: 'iter', min: 1, max: 30, step: 1, def: 10, int: true, hardMin: 1, hardMax: 64 },
   { id: 'guardOn', label: 'Prevent Cuts in Surfaces', type: 'bool', group: 'iter', def: true, interp: 'none' },
   { id: 'guard', label: 'Safe step (measured)', type: 'hidden', group: 'iter', min: 0.05, max: 1, step: 0.01, def: 1, hardMin: 0.05, hardMax: 1 },
-  ...marchParams({ stepFactor: { def: 1 }, maxSteps: { def: 900 }, maxDist: { def: 60 } }),
+  ...marchParams({ stepFactor: { def: 1, max: 1, hardMax: 1 }, maxSteps: { def: 900 }, maxDist: { def: 60 } }),
 ];
 
 defineParams({

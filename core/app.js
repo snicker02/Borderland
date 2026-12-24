@@ -28,7 +28,7 @@ import { initKit } from './ui/kitglue.js';
 import { PresetGallery, buildBar } from './ui/simple.js';
 import { proceduralTexture, imageTexture, TEX_KEYS } from './engine/textures.js';
 
-export const ENGINE_VERSION = '1.9.1';
+export const ENGINE_VERSION = '1.10.0';
 export const VERSION = F.version;
 const BRAND = brand();
 const FILE = BRAND.filePrefix;
