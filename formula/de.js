@@ -77,7 +77,7 @@ export function weightsOf(v) {
       for (let i = 0; i < n; i++) d.push((rep ? min(abs(u - i), n - abs(u - i)) : abs(u - i)) * s - str[i]);
     }
     const m = min(...d); let sum = 0, e = 1e9; for (const x of d) if (x > m) e = min(e, x - m);
-    gap.v = max(e - W, 0) / (2 * lip * (1 + wa * wf));
+    gap.v = max(e - 0.96 * W, 0) / (2 * lip * (1 + wa * wf));
     const w = d.map(x => { const t = max(0, min(1, 1 - (x - m) / W)), y = t * t * (3 - 2 * t); sum += y; return y; });
     return w.map(x => x / sum);
   };
@@ -89,6 +89,7 @@ export function localDE(v) {
   const Fs = s.f.map((f, i) => stepper(FORMULAS[f], slotValues(FORMULAS[f], v, `s${i + 1}P`)));
   const Ts = s.t.map((t, i) => (t ? stepper(TRANSFORMS[t - 1], slotValues(TRANSFORMS[t - 1], v, `s${i + 1}Q`)) : null));
   const Bt = s.bt ? stepper(TRANSFORMS[s.bt - 1], slotValues(TRANSFORMS[s.bt - 1], v, 'btQ')) : null;
+  const esc = 2.3 * max(1, ...s.f.map((_, i) => max(v[`s${i + 1}Size`], 1e-3)));
   const S = s.f.map((_, i) => seed(v, i + 1).map(x => x * v.anchor)), size = s.f.map((f, i) => max(v[`s${i + 1}Size`], 1e-3) * FORMULAS[f].fit);
   const tf = s.f.map((_, i) => v[`s${i + 1}TF`]), tt = s.f.map((_, i) => v[`s${i + 1}TT`]);
   const jc = [v.juliaCX, v.juliaCY, v.juliaCZ], colIters = v.colorIters ?? 40, src = v.colorSource | 0, fcw = v.foldColW ?? 1;
@@ -101,7 +102,7 @@ export function localDE(v) {
   const map = p => {
     let o = -1e9;
     if (v.bound > 0) { o = 1e9; for (let i = 0; i < n; i++) o = min(o, hypot(p[0] - S[i][0], p[1] - S[i][1], p[2] - S[i][2]) - v.bound * max(v[`s${i + 1}Size`], 1e-3)); if (o > 0.02) return { d: o, trap: 1e10, border: 0 }; }
-    const w = wOf(p), gap = wOf.gap.v, wm = max(...w), inB = wm < 0.9999, border = max(0, min(1, (1 - wm) * 2));
+    const w = wOf(p), gap = wOf.gap.v, wm = max(...w), inB = wm < 0.995, border = max(0, min(1, (1 - wm) * 2));
     let z = [0, 0, 0], dz = 1; const P = [];
     for (let i = 0; i < n; i++) { const q = [0, 1, 2].map(k => p[k] - S[i][k]); P.push(q); for (let k = 0; k < 3; k++) z[k] += w[i] * q[k]; }
     const blend = inB && s.mix !== 1; let M = I3(), g, gb, dn = -1e9; const cap = 0.12 * width(v) / ((s.map === 3 ? max(1, 1.6 * (n - 1)) : 1) * (1 + v.warpAmt * v.warpFreq)) + 0.0006;
@@ -137,7 +138,7 @@ export function localDE(v) {
         const Z = [], acc = [0, 0, 0]; let Ma = ms(M, 0);
         for (let i = 0; i < n; i++) { const y = [...z]; Z.push(y); if (w[i] > 0) { let m = terr(i, y, dz, d0, j, it[i], true, M, C0).M; const a = hypot(...y); if (a > 1e6) { for (let k = 0; k < 3; k++) y[k] *= 1e6 / a; m = ms(m, 1e6 / a); } Ma = ma(Ma, m, w[i]); for (let k = 0; k < 3; k++) acc[k] += w[i] * y[k]; } }
         for (let i = 0; i < n; i++) if (w[i] > 0) Ma = ma(Ma, outer(Z[i].map((x, k) => x - acc[k]), g[i]));
-        M = Ma; z = acc; const ra = hypot(...z); if (ra > 3) dn = max(dn, (ra - 3) / maxStretch(M));
+        M = Ma; z = acc; const ra = hypot(...z); if (ra > esc) dn = max(dn, (ra - esc) / maxStretch(M));
       }
       r2 = z[0] * z[0] + z[1] * z[1] + z[2] * z[2];
       if (j < colIters) trap = min(trap, r2);
@@ -148,7 +149,7 @@ export function localDE(v) {
     if (blend) dz = maxStretch(M) * (0.7 + 0.5 * v.bSafe);
     const r = min(sqrt(r2), 1e15), lin = (r - 2) / dz, lg = r < 2 ? lin : 0.5 * r * Math.log(r) / dz, d0_ = lin + (min(lg, far) - lin) * L;
     let d = blend ? max(d0_, min(dn, 1)) : d0_, safe = 1; for (let i = 0; i < n; i++) if (w[i] > 0) safe = min(safe, FORMULAS[s.f[i]].safe * (s.t[i] ? TRANSFORMS[s.t[i] - 1].safe : 1));
-    if (s.bt && border > 0) safe *= 1 + (TRANSFORMS[s.bt - 1].safe - 1) * min(1, v.btAmt * 2); if (d > 0) d *= safe * (v.guardOn ? v.guard ?? 1 : 1); if (blend) d = min(d, cap);; if (n > 1 && !inB) d = min(d, gap + 0.01 * width(v) + 0.0006); if (s.mix === 1 && inB) d = min(d, 0.8 * max(min(gs, cap - 0.0006), gk * (cap - 0.0006) / (0.36 * (n - 1))) + 0.002 * width(v) + 0.0006); d = max(d, o);
+    if (s.bt && border > 0) safe *= 1 + (TRANSFORMS[s.bt - 1].safe - 1) * min(1, v.btAmt * 2); if (d > 0) d *= safe * (v.guardOn ? v.guard ?? 1 : 1); if (blend) d = min(d, cap * (v.guardOn ? v.guard ?? 1 : 1)); if (n > 1 && !inB) d = min(d, gap + 0.1 * cap + 0.0006); if (s.mix === 1 && inB) d = min(d, 0.8 * max(min(gs, cap), gk * cap / (0.36 * (n - 1))) + 0.002 * width(v) + 0.0006); d = max(d, o);
     return { d: Number.isNaN(d) ? 1e-3 : d, trap, border };
   };
   map.weights = wOf;

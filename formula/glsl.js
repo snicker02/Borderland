@@ -73,7 +73,7 @@ function weightsSource({ n, map, rep }) {
   }
   return s + `  float m = min(min(d.x, d.y), min(d.z, d.w));
   vec4 e = d - m; e += step(e, vec4(0.0)) * 1e9;   // the runner-up's lead
-  g_gap = max(min(min(e.x, e.y), min(e.z, e.w)) - u_bWidth, 0.0) / (2.0 * ${lip} * (1.0 + u_warpAmt * u_warpFreq));
+  g_gap = max(min(min(e.x, e.y), min(e.z, e.w)) - 0.96 * u_bWidth, 0.0) / (2.0 * ${lip} * (1.0 + u_warpAmt * u_warpFreq));
   vec4 w = clamp(1.0 - (d - m) / u_bWidth, 0.0, 1.0);
   w = w * w * (3.0 - 2.0 * w);
   return w / (w.x + w.y + w.z + w.w);
@@ -136,8 +136,10 @@ ${L.map(k => `    o = min(o, length(p${k}) - u_bound * u_sz${k});`).join('\n')}
   }
   vec4 w = terrWeights(p);
   float gap = g_gap, wm = max(max(w.x, w.y), max(w.z, w.w));
-  bool inB = wm < 0.9999;
-  if (!inB) w = step(vec4(0.5), w);   // one formula alone: a trace of the other, once it has escaped to thousands, would draw a false edge here
+  // The second formula joins once it has half a percent (g_gap counts to there). Any earlier and the edge
+  // of the border itself reads as a surface.
+  bool inB = wm < 0.995;
+${n > 1 ? `  float cap = 0.12 * u_bWidth / (${map === 3 ? Math.max(1, 1.6 * (n - 1)).toFixed(1) : '1.0'} * (1.0 + u_warpAmt * u_warpFreq)) + 0.0006;   // the weights curve within a border: cross it in several steps\n` : ''}  if (!inB) w = step(vec4(0.5), w);   // one formula alone: a trace of the other, once it has escaped to thousands, would draw a false edge here
   float border = clamp((1.0 - wm) * 2.0, 0.0, 1.0);
   // Each territory's fractal sits in its own frame; the start point blends between frames in a border.
   vec3 z = vec3(0.0); float dz = 1.0;
@@ -149,7 +151,7 @@ ${blend ? `  // In a border the weights themselves change from point to point, a
   // Escaped values stay as they are: capping them low (8 in 1.4.0) keeps only their direction, and the shape turns into
   // rods and slabs with sliced ends. ESC is only there to keep high powers inside float32.
   const float ESC = 1e6; float dn = -1e9;
-  float cap = 0.12 * u_bWidth / (${map === 3 ? Math.max(1, 1.6 * (n - 1)).toFixed(1) : '1.0'} * (1.0 + u_warpAmt * u_warpFreq)) + 0.0006;   // the weights curve within a border: cross it in several steps
+  float esc = 2.3 * max(1.0, ${L.map(k => `u_sz${k}`).reduce((a, b) => `max(${a}, ${b})`)});   // no fractal here reaches this far (each is scaled to a radius of about 2)
   mat3 M = mat3(1.0); vec4 gx = vec4(0.0), gy = vec4(0.0), gz = vec4(0.0); vec3 gb = vec3(0.0);
   if (inB) {
     float e = 0.004 * u_bWidth;
@@ -169,7 +171,7 @@ ${strata ? `  // Strata: which formula runs at iteration i flips where a running
   // gs = distance to the nearest wall among the iterations this orbit used; the step may not pass it.
   // The local slope says where the walls are only nearby (the weights can be flat here and steep further on), so a step
   // is at most the reach, unless even the steepest possible slope (gk) keeps every wall further away.
-  float gs = 1e9, gk = 1e9, reach = 0.12 * u_bWidth / (${map === 3 ? Math.max(1, 1.6 * (n - 1)).toFixed(1) : '1.0'} * (1.0 + u_warpAmt * u_warpFreq)); vec4 slope = vec4(1e-4);
+  float gs = 1e9, gk = 1e9, reach = cap; vec4 slope = vec4(1e-4);
   if (inB) {
     float e = 0.01 * u_bWidth; vec4 c0 = runSum(w), cx = runSum(terrWeights(p + vec3(e, 0.0, 0.0))) - c0, cy = runSum(terrWeights(p + vec3(0.0, e, 0.0))) - c0, cz = runSum(terrWeights(p + vec3(0.0, 0.0, e))) - c0;
     slope = max(sqrt(cx * cx + cy * cy + cz * cz) / e, vec4(1e-4));
@@ -196,7 +198,7 @@ ${L.map((k, i) => `    vec3 z${k} = z; if (w.${cs[i]} > 0.0) { float d = dz; mat
 ${blend ? `    if (inB) {
 ${L.map((k, i) => `      if (w.${cs[i]} > 0.0) Ma += outer(z${k} - acc, vec3(gx.${cs[i]}, gy.${cs[i]}, gz.${cs[i]}));`).join('\n')}
       M = Ma;
-      float ra = length(acc); if (ra > 3.0) dn = max(dn, (ra - 3.0) / maxStretch(M));   // every escaped iterate gives a valid bound: keep the best
+      float ra = length(acc); if (ra > esc) dn = max(dn, (ra - esc) / maxStretch(M));   // escaped for good: the other formula may not pull it back
     }` : ''}
     z = acc; dz = ad;`}
     r2 = dot(z, z);
@@ -226,8 +228,8 @@ ${L.map((k, i) => { const f = F[i].safe * (T[i] ? T[i].safe : 1); return f < 1 ?
 ${B && B.safe < 1 ? `  if (border > 0.0) safe *= mix(1.0, ${B.safe.toFixed(4)}, min(1.0, u_btAmt.x * 2.0));` : ''}
 ${blend ? '  if (inB) d = max(d, min(dn, 1.0));\n' : ''}  g_raw = max(d, o);
   if (d > 0.0) d *= safe * u_guard;
-${blend ? '  if (inB) d = min(d, cap);\n' : ''}
-${n > 1 ? '  if (!inB) d = min(d, gap + 0.01 * u_bWidth + 0.0006);   // the border ahead has a geometry of its own: do not jump into it\n' : ''}${strata ? `  if (inB) d = min(d, 0.8 * max(min(gs, reach), gk * reach * ${(1/(0.36*(n-1))).toFixed(3)}) + 0.002 * u_bWidth + 0.0006);\n` : ''}  d = max(d, o);
+${blend ? '  if (inB) d = min(d, cap * u_guard);\n' : ''}
+${n > 1 ? '  if (!inB) d = min(d, gap + 0.1 * cap + 0.0006);   // the border ahead has a geometry of its own: do not jump into it\n' : ''}${strata ? `  if (inB) d = min(d, 0.8 * max(min(gs, reach), gk * reach * ${(1/(0.36*(n-1))).toFixed(3)}) + 0.002 * u_bWidth + 0.0006);\n` : ''}  d = max(d, o);
   return d == d ? d : 1e-3;   // a formula that divides by zero gives NaN: step past it
 }
 `;
@@ -236,7 +238,7 @@ ${n > 1 ? '  if (!inB) d = min(d, gap + 0.01 * u_bWidth + 0.0006);   // the bord
 
 // Rays stop a tenth of a pixel out, capped in world units: inside borders and on bulbs the distance is an underestimate,
 // so a looser threshold would swell them, and by a different amount at every picture size. Normals use 0.6 pixels.
-export const defines = () => '#define HAS_BOUND\n#define HAS_RAW\n#define SHADOW_STEPS 200\n#define HIT_PIX (min(0.1, 0.00015 * u_lens * min(u_resolution.x, u_resolution.y)) / u_detail)\n#define NORMAL_PIX (0.6 / u_detail)\n';
+export const defines = () => '#define HIT_REFINE\n#define STEP_SCALE u_guard\n#define HAS_BOUND\n#define HAS_RAW\n#define SHADOW_STEPS 200\n#define HIT_PIX (min(0.1, 0.00015 * u_lens * min(u_resolution.x, u_resolution.y)) / u_detail)\n#define NORMAL_PIX (0.6 / u_detail)\n';
 // The canonical spec: what the program is built from, with everything unused normalised away.
 export function spec(raw) {
   const n = Math.max(1, Math.min(4, raw.n | 0)), one = n === 1;

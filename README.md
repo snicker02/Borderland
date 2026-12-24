@@ -1,4 +1,4 @@
-# Borderland v1.4.2
+# Borderland v1.4.3
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -35,7 +35,7 @@ ES modules need a local server:
 python3 -m http.server 8000
 ```
 
-`core/` is a copy of Organon with the speed changes marked 1.9.x (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
+`core/` is a copy of Organon with the speed changes marked 1.9.0 to 1.10.0 (`lean: true` in `formula/index.js` turns them on). Until those are in the Organon repo, keep this copy: an older engine as a submodule runs, but slowly.
 
 ## How it works
 
@@ -48,7 +48,7 @@ M'  = Σ wᵢ · Jᵢ·M + Σ (zᵢ − z')⊗∇wᵢ     inside a border: M = d
 
 Inside a **Blend** border the full 3×3 derivative M is carried along, including how the weights change from place to place, and its largest stretch gives the distance. A simple bound there compounds at every iteration until rays stop on a shell that does not exist. Outside a border, steps are also capped by the distance to the nearest border, because it has geometry the local formula knows nothing about. Formulas with an analytic derivative in MB3D use it. For the rest, the local stretch is the largest singular value of a finite-difference Jacobian of that single step. In **Strata** mode the formula order flips at thin walls in space, each with different geometry behind it, so a step never passes the nearest wall, and never goes further than the weights can be trusted to stay as they are.
 
-**Cuts.** If a distance estimate is too long, rays jump through the surface: patches vanish, and the holes slide as you turn. Three things prevent that: a measured safe step for each formula and transform (`SAFE` in `formula/names.js`), the wall limit above, and *Iteration → Prevent Cuts in Surfaces*, which fires test rays through your scene in the background, compares them with very fine ones and shortens the steps if needed (`formula/guard.js`). If a cut still shows, lower *Step Factor*.
+**Cuts.** If a distance estimate is too long, rays jump through the surface: patches vanish, and the holes slide as you turn. Three things prevent that: a measured safe step for each formula and transform (`SAFE` in `formula/names.js`), the wall limit above, and *Iteration → Prevent Cuts in Surfaces*, which fires test rays through your scene in the background, compares them with very fine ones and shortens the steps if needed (`formula/guard.js`). A ray that lands inside a surface also searches back to the exact point where it entered. If a cut still shows, lower *Step Factor*.
 
 ## Tests
 
@@ -66,6 +66,7 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## Changelog
 
+- **1.4.3** — Fix: surfaces stay solid with strong warps and on the gyroid map, without shredded patches, rings or thin false sheets along the borders. Step Factor now stops at 1, because higher values cut holes, and changing it no longer darkens the picture.
 - **1.4.2** — Fix: blended borders with a bulb no longer turn into rods and slabs with sliced-off ends, and Strata scenes no longer lose surfaces on other territory maps. Presets with a bulb or box next to another formula look smoother and more solid.
 - **1.4.1** — Fix: saving a path-traced image no longer freezes the browser or turns the view dark. Offline video and frame renders get the same fix.
 - **1.4.0** — Fix: blended borders now show their real surface instead of a false shell covered in lines and shreds, most visible in Cracked Geode. Presets with blended borders look different and more detailed; those frames take longer to render.

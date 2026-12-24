@@ -97,7 +97,25 @@ uniform int   u_maxSteps;
 uniform float u_detail;
 uniform float u_stepFactor;
 uniform float u_maxStep;       // 0 = off; Mandelbulber caps every march step at 3
-float marchStep(float d) { float s = d * u_stepFactor; return u_maxStep > 0.0 ? min(s, u_maxStep) : s; }
+// HIT_REFINE (1.10.0): a ray that steps from outside the hit distance to inside it searches back to the exact crossing, so
+// every ray stops at the same depth. STEP_SCALE: the formula's own step shortening. Rays get more steps to make up for
+// it (up to MARCH_MAX) and Step AO counts a shortened step as a part of one, so the picture doesn't depend on the step size.
+#ifndef STEP_SCALE
+#define STEP_SCALE 1.0
+#endif
+#ifdef HIT_REFINE
+#define MARCH_MAX 4000
+float stepBy() { return min(u_stepFactor, 1.0); }   // over 1 a step can pass a surface
+float stepShare() { return clamp(STEP_SCALE * stepBy(), 0.1, 1.0); }
+int marchBudget() { return int(min(float(u_maxSteps) / stepShare(), 4000.0)); }
+float stepCount(float n, int i, float d, float raw) { return n + clamp(d * stepBy() / max(raw, 1e-9), 0.0, 1.0); }
+#else
+#define MARCH_MAX 1024
+float stepBy() { return u_stepFactor; }
+int marchBudget() { return u_maxSteps; }
+float stepCount(float n, int i, float d, float raw) { return float(i); }
+#endif
+float marchStep(float d) { float s = d * stepBy(); return u_maxStep > 0.0 ? min(s, u_maxStep) : s; }
 uniform float u_maxDist;
 uniform bool  u_missAsHit;
 uniform int   u_debugView;
@@ -921,8 +939,8 @@ void main() {
   int ph = 0, k = 0;
   float w1 = 1.0, st = 0.0, m_eN = 0.0, m_occ = 0.0, m_sh = 1.0;
   vec3 m_P = vec3(0.0), m_n = vec3(0.0), m_L = vec3(0.0), kv = vec3(0.0);
-  float m_ld = 0.0;
-  for (int i = 0; i < 1300; i++) {
+  float m_ld = 0.0, m_lo = 0.0, m_hi = -1.0;
+  for (int i = 0; i < MARCH_MAX + 300; i++) {
     vec3 q = ro + rd * t;
     float h = 0.0;
     if (ph == 1) {
@@ -941,11 +959,17 @@ void main() {
 #ifdef HIT_PIX
       e = max(e, t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y)));
 #endif
+#ifdef HIT_REFINE
+      if (dc < e && t - m_lo > 0.25 * e) { m_hi = t; t = 0.5 * (m_lo + t); }
+      else if (dc >= e && m_hi - t > 0.25 * e) { m_lo = t; t = 0.5 * (t + m_hi); }
+      else if (dc < e || m_hi > 0.0) { hit = true; exhausted = false; }
+#else
       if (dc < e) { hit = true; exhausted = false; }
+#endif
       else {
-        t += marchStep(d); steps = float(i);
+        m_lo = t; t += marchStep(d); steps = stepCount(steps, i, d, dc);
         if (t > u_maxDist) { exhausted = false; break; }
-        if (i + 1 >= u_maxSteps) { if (u_missAsHit) hit = true; else break; }
+        if (i + 1 >= marchBudget()) { if (u_missAsHit) hit = true; else break; }
       }
       if (hit) {
         ph = 1; m_P = ro + rd * t;
@@ -975,8 +999,9 @@ void main() {
     }
   }
 #else
-  for (int i = 0; i < 1024; i++) {
-    if (i >= u_maxSteps) break;
+  float m_lo = 0.0, m_hi = -1.0;
+  for (int i = 0; i < MARCH_MAX; i++) {
+    if (i >= marchBudget()) break;
     vec3 p = ro + rd * t;
     float d = map(p, trap);
     float dg = groundDist(p);
@@ -1006,7 +1031,20 @@ void main() {
 #endif
     }
 #endif
-#if defined(HIT_PIX) && !defined(DEEP_ZOOM)
+#ifdef HIT_REFINE
+#ifdef DEEP_ZOOM
+    float e = min(eps0 * (1.0 + t * 0.1), t * DZ_PIX * 0.5 / u_detail);
+#else
+    float e = eps0 * (1.0 + t * 0.1);
+#ifdef HIT_PIX
+    if (!onGround) e = max(e, t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y)));
+#endif
+#endif
+    if (d < e && t - m_lo > 0.25 * e) { m_hi = t; t = 0.5 * (m_lo + t); continue; }
+    if (d >= e && m_hi - t > 0.25 * e) { m_lo = t; t = 0.5 * (t + m_hi); continue; }
+    if (d < e || m_hi > 0.0) { hit = true; exhausted = false; break; }
+    m_lo = t;
+#elif defined(HIT_PIX) && !defined(DEEP_ZOOM)
     // Hit the fractal's level set about HIT_PIX pixels out: sub-pixel facets (Aktis leaf
     // boxes) blend into one smooth offset surface instead of a staircase that aliases.
     if (d < (onGround ? eps0 * (1.0 + t * 0.1) : max(eps0 * (1.0 + t * 0.1), t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y))))) { hit = true; exhausted = false; break; }
@@ -1016,7 +1054,7 @@ void main() {
     if (d < eps0 * (1.0 + t * 0.1)) { hit = true; exhausted = false; break; }
 #endif
     t += marchStep(d);
-    steps = float(i);
+    steps = stepCount(steps, i, d, clearance(d));
     if (t > u_maxDist) { exhausted = false; break; }
   }
 #endif
@@ -1044,7 +1082,7 @@ void main() {
   if (!hit) onGround = false;
 
   if (u_debugView == 1) {
-    vec3 hc = heat(steps / float(u_maxSteps));
+    vec3 hc = heat(steps / float(marchBudget()));
     vec3 prevD = u_blend < 1.0 ? texture2D(u_prev, gl_FragCoord.xy / u_bufferSize).rgb : vec3(0.0);
     gl_FragColor = vec4(mix(prevD, pow(hc, vec3(1.25)), u_blend), 1.0);
     return;
@@ -1187,18 +1225,32 @@ bool g_onGround;
 bool traceHit(vec3 ro, vec3 rd, out float t, out float trap) {
   float eps0 = 0.0003 / u_detail;
   t = 0.0; trap = 0.0; g_onGround = false;
-  for (int i = 0; i < 1024; i++) {
+  float m_lo = 0.0, m_hi = -1.0;
+  for (int i = 0; i < MARCH_MAX; i++) {
 #ifdef STRANDED_AS_MISS
-    if (i >= u_maxSteps) { g_onGround = finishOnGround(ro, rd, t); return g_onGround; }
+    if (i >= marchBudget()) { g_onGround = finishOnGround(ro, rd, t); return g_onGround; }
 #else
-    if (i >= u_maxSteps) return u_missAsHit;
+    if (i >= marchBudget()) return u_missAsHit;
 #endif
     vec3 p = ro + rd * t;
     float d = map(p, trap);
     float dg = groundDist(p);
     g_onGround = dg < d;
     d = min(d, dg);
-#if defined(HIT_PIX)
+#ifdef HIT_REFINE
+#ifdef DEEP_ZOOM
+    float e = min(eps0 * (1.0 + t * 0.1), t * DZ_PIX * 0.5 / u_detail);
+#else
+    float e = eps0 * (1.0 + t * 0.1);
+#ifdef HIT_PIX
+    if (!g_onGround) e = max(e, t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y)));
+#endif
+#endif
+    if (d < e && t - m_lo > 0.25 * e) { m_hi = t; t = 0.5 * (m_lo + t); continue; }
+    if (d >= e && m_hi - t > 0.25 * e) { m_lo = t; t = 0.5 * (t + m_hi); continue; }
+    if (d < e || m_hi > 0.0) return true;
+    m_lo = t;
+#elif defined(HIT_PIX)
     if (d < (g_onGround ? eps0 * (1.0 + t * 0.1) : max(eps0 * (1.0 + t * 0.1), t * HIT_PIX / (u_lens * min(u_resolution.x, u_resolution.y))))) return true;
 #elif defined(DEEP_ZOOM)
     if (d < min(eps0 * (1.0 + t * 0.1), t * DZ_PIX * 0.5 / u_detail)) return true;
