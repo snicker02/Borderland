@@ -6,12 +6,12 @@ import { uniforms, localDE } from './de.js';
 import { PRESETS, PRESET_GROUPS, rebirthCandidate, REBIRTH_TARGET } from './presets.js';
 import { setupUI } from './ui.js';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 const first = Object.keys(PRESETS)[0];
 
 export default installFormula({
   id: 'borderland', name: 'Borderland', version: VERSION,
-  brand: { about: 'Fractals whose formula changes with where you are. Give up to four Mandelbulb3D formulas their own territory and explore what grows along the borders. Formulas from Mandelbulb3D, converted by TheArchCoder. Created with help from Claude AI.' },
+  brand: { about: 'Fractals whose formula changes with where you are. Give up to four Mandelbulb3D formulas their own territory and explore what grows along the borders. Formulas from Mandelbulb3D, converted by TheArchCoder. Jesúsbrot by A. J. Bermejo Valdés and Bristorbrot by Doug Bristor. Created with help from Claude AI.' },
   glsl: { uniforms: UNIFORMS, source, defines }, uniforms, spec, specKey,
   defaultSpec: spec(uniforms(PRESETS[first].v).__f),
   localDE, lean: true,

@@ -1,10 +1,10 @@
-# Borderland v1.7.0
+# Borderland v1.8.0
 
 **Live:** https://snicker02.github.io/Borderland/
 
 Fractals whose formula changes with **where you are**. Give up to four Mandelbulb3D formulas their own territory of space and explore what grows along the borders between them. A normal hybrid switches formulas from one iteration to the next, so it is the same mix everywhere. Here each point runs the blend that belongs to its place, and the border grows shapes that neither formula makes alone.
 
-100 formulas and 110 transforms from Mandelbulb3D are included. Plain WebGL1 and ES modules: no dependencies, no build step.
+100 formulas and 110 transforms from Mandelbulb3D are included, plus the Jesúsbrot, the Bristorbrot and their two cubes. Plain WebGL1 and ES modules: no dependencies, no build step.
 
 ## Using it
 
@@ -81,9 +81,11 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 - **Mandelbulb3D** by Jesse, and its formula authors, among them Luca GN (DarkBeam), Matthew Benesi, Bethchen, Kali, Knighty, Msltoe, Inigo Quilez, Tom Lowe, Aexion and Trafassel. Each formula's credits and notes are at the top of its file in `mb3d/Formulas/`. Current sources: [thargor6/mb3d](https://github.com/thargor6/mb3d).
 - **TheArchCoder**, who decompiled the formulas and converted them to GLSL: [Nightkite-Frags](https://github.com/thearchcoder/Nightkite-Frags).
+- **Jesúsbrot** family: Alejandro Jesús Bermejo Valdés, [arXiv:2610.12483](https://arxiv.org/abs/2610.12483). **Bristorbrot**: Doug Bristor, 1995. Rules after his [jesusbrot](https://github.com/dougbristor/jesusbrot) code.
 
 ## Changelog
 
+- **1.8.0** — Four new formulas from outside Mandelbulb3D: the three-sided **Jesúsbrot**, the **Bristorbrot** and a cube of each. A dial morphs them, Julia mode works on all four, and two new presets show them off.
 - **1.7.0** — New **Photo** button: turns any fractal into a close-up photograph, with real lens blur, light glowing through thin parts and soft lights in the background. Press it again to go back to the normal view. Your existing scenes and presets look the same.
 - **1.6.0** — More Mandelbulb3D: 5 new formulas, Amazing Surf among them, and 33 new transforms, such as Kamtor, Möbius and Benesi's polygon and polyhedron shapes. Three new presets show them off. Scenes and links you saved still open the same.
 - **1.5.0** — Place the lights with the mouse: press **Lights** in the top bar, then drag a light over the fractal, or add Light 2 and 3 with a click where you want them. Scenes with extra lights also render and path-trace much faster.
@@ -99,6 +101,6 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 
 ## License
 
-The app is MIT, © 2026 Brad Stefanov (snicker02): see [LICENSE](LICENSE). The converted formulas (`mb3d/` and `formula/mb3d-lib.js`) are under the GNU LGPL 2.1: see [mb3d/LICENSE.txt](mb3d/LICENSE.txt).
+The app is MIT, © 2026 Brad Stefanov (snicker02): see [LICENSE](LICENSE). The converted formulas (`mb3d/` and `formula/mb3d-lib.js`) are under the GNU LGPL 2.1: see [mb3d/LICENSE.txt](mb3d/LICENSE.txt). The rules in `formula/brot-lib.js` are after Doug Bristor's code, MIT: see [LICENSE-jesusbrot.txt](LICENSE-jesusbrot.txt).
 
 Created with help from Claude AI.

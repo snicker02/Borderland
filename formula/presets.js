@@ -35,6 +35,8 @@ export const PRESETS = {
   pine: P('Pine and Crystal', 0, [['JITBenesiPineTree'], ['DodecahedronIFS']], { palette: 'Emerald', dist: 6, bWidth: 0.9 }),
   chudo: P('Quarry', 0, [['JIT_EM_N_ChudoBox'], ['Quintic']], { palette: 'Gilded Filigree', dist: 6, bWidth: 1.3 }),
   twins: P('Separate Worlds', 0, [['DodecahedronIFSex'], ['IcosahedronIFS']], { palette: 'Twilight', dist: 7.5, anchor: 1, bWidth: 2, s1X: -1.5, s2X: 1.5 }),
+  jesusbrot: P('Jesúsbrot', 0, [['Jesusbrot']], { terrs: 0, palette: 'Bone', dist: 5.4, rotX: 0.12, rotY: -0.18, iterations: 13 }),
+  twoBrots: P('Two Brots', 0, [['Jesusbrot'], ['Bristorbrot']], { palette: 'Electric Orchid', dist: 5.8, rotX: 0.35, rotY: -0.5, bWidth: 1.1 }),
   shoreline: P('Shoreline', 0, [['Amazing Surf'], ['IcosahedronIFS']], { palette: 'Rust & Teal', dist: 6.2, bWidth: 1.2 }),
   silk: P('Silk and Stone', 0, [['MengerIFS', {}, {}, ['_kamtor', {}, 0, 1]], ['IcosahedronIFS']], { palette: 'Chrome', dist: 6.4, bWidth: 1.2 }),
   trinity: P('Trinity', 1, [['MengerIFS', {}, at(-1.4, -0.6, 0.6)], ['IQ-bulb', {}, at(1.4, -0.6, 0.6)], ['OctahedronIFS', {}, at(0, 1.6, 0)]], { palette: 'Sunset Strip', dist: 6.5, bWidth: 1 }),
