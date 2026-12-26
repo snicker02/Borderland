@@ -1,9 +1,10 @@
 // The formula and transform lists the app offers, in menu order. Saved links store positions in these lists:
 // only ever append to IDS_F / IDS_T.
 import { LIB } from './mb3d-lib.js';
+import { BROTS } from './brot-lib.js';
 import { IDS_F, IDS_T, LABELS, FIT, SAFE } from './names.js';
 
-const by = new Map(LIB.map(r => [r.id, r]));
+const by = new Map([...LIB, ...BROTS].map(r => [r.id, r]));
 const amp = p => (p.max - p.min >= 359 ? 180 : Math.max(Math.abs(p.max - p.def), Math.abs(p.def - p.min), 1e-3));
 
 // Does this function keep every distance (a fold, a rotation, a shift)? Then its stretch is 1 and needs no Jacobian.

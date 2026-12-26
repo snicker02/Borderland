@@ -56,4 +56,8 @@ console.log(`overshoot: ${off} of ${rays} rays (${(100 * off / rays).toFixed(1)}
     ok(makeDE(w)(cameraBasis(w).eye).d > 0.02, `photo ${k}: camera is clear`); ok(o.dist < v.dist, `photo ${k}: moves in`); ok(focusDistance(w) > 0 && Math.abs(focusDistance(w) - w.focalDist) < 1e-6, `photo ${k}: in focus`);
     ok(progKey(specOf(sceneUniforms(w))).endsWith('|ph') && !progKey(specOf(sceneUniforms(w), 0)).includes('|ph') && !progKey(specOf(sceneUniforms(v))).includes('|ph'), 'photo code only in photo programs'); }
   const flat = x => new Uint8Array(40000).fill(x); ok(meter(flat(40)) > 1.5 && meter(flat(250)) < 0.7 && Math.abs(meter(flat(194)) - 1) < 0.1, 'light meter'); }
+{ // Jesúsbrot at t = 2: a third of a turn about its axis gives the same set
+  const F = FORMULAS.find(f => f.id === 'Jesusbrot').make([2]), c = -0.5, s = Math.sqrt(3) / 2, turn = ([x, y, z]) => [c * x - s * y, s * x + c * y, z], run = q => { const S = { x: q[0], y: q[1], z: q[2], w: 1 }; F.run(S, { J1: 0, J2: 0, J3: 0 }); return [S.x, S.y, S.z]; };
+  let w = 0; for (let k = 0; k < 200; k++) { const q = [Math.sin(k * 1.7) * 1.4, Math.cos(k * 2.3) * 1.4, Math.sin(k * 0.9) * 1.4], a = run(turn(q)), b = turn(run(q)); w = Math.max(w, ...a.map((x, i) => Math.abs(x - b[i]))); }
+  ok(w < 1e-12, 'Jesúsbrot has its three-fold symmetry'); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
