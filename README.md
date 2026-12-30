@@ -1,4 +1,4 @@
-# Borderland v1.8.0
+# Borderland v1.8.1
 
 **Live:** https://snicker02.github.io/Borderland/
 
@@ -83,8 +83,11 @@ python3 tests/browser.py    # every shader compiled in Chrome and compared with 
 - **TheArchCoder**, who decompiled the formulas and converted them to GLSL: [Nightkite-Frags](https://github.com/thearchcoder/Nightkite-Frags).
 - **Jesúsbrot** family: Alejandro Jesús Bermejo Valdés, [arXiv:2610.12483](https://arxiv.org/abs/2610.12483). **Bristorbrot**: Doug Bristor, 1995. Rules after his [jesusbrot](https://github.com/dougbristor/jesusbrot) code.
 
+- **Krzysztof Marczak** and contributors for [Mandelbulber](https://github.com/buddhi1980/mandelbulber2): Organon, the engine Borderland runs on, follows Mandelbulber in several places, such as its `.fract` import, rotation order and fold colouring.
+
 ## Changelog
 
+- **1.8.1** — Credits now also name **Krzysztof Marczak**, the author of [Mandelbulber](https://github.com/buddhi1980/mandelbulber2), in the app and in this README.
 - **1.8.0** — Four new formulas from outside Mandelbulb3D: the three-sided **Jesúsbrot**, the **Bristorbrot** and a cube of each. A dial morphs them, Julia mode works on all four, and two new presets show them off.
 - **1.7.0** — New **Photo** button: turns any fractal into a close-up photograph, with real lens blur, light glowing through thin parts and soft lights in the background. Press it again to go back to the normal view. Your existing scenes and presets look the same.
 - **1.6.0** — More Mandelbulb3D: 5 new formulas, Amazing Surf among them, and 33 new transforms, such as Kamtor, Möbius and Benesi's polygon and polyhedron shapes. Three new presets show them off. Scenes and links you saved still open the same.
